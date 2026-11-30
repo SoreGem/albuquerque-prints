@@ -1,0 +1,93 @@
+import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { createOrder, getPosterForOrder } from "@/lib/storeDb";
+import type { OrderItem } from "@/types";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+export async function POST(request: NextRequest) {
+  const body: unknown = await request.json();
+  if (!isRecord(body) || !Array.isArray(body.items) || body.items.length === 0) {
+    return NextResponse.json({ error: "Cart is empty." }, { status: 400 });
+  }
+  if (body.items.length > 50) {
+    return NextResponse.json({ error: "Too many different items in one order." }, { status: 400 });
+  }
+  const customer = body.customer;
+  if (!isRecord(customer)) {
+    return NextResponse.json({ error: "Complete customer details are required." }, { status: 400 });
+  }
+  const required = ["name", "email", "phone", "address", "city", "postalCode"];
+  if (required.some((field) => typeof customer[field] !== "string" || !customer[field].trim())) {
+    return NextResponse.json({ error: "Complete customer details are required." }, { status: 400 });
+  }
+  const cleanCustomer = {
+    name: String(customer.name).trim().slice(0, 160),
+    email: String(customer.email).trim().slice(0, 254),
+    phone: String(customer.phone).trim().slice(0, 40),
+    address: String(customer.address).trim().slice(0, 300),
+    city: String(customer.city).trim().slice(0, 120),
+    postalCode: String(customer.postalCode).trim().slice(0, 24),
+  };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanCustomer.email)) {
+    return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  }
+
+  const orderItems: OrderItem[] = [];
+  for (const rawItem of body.items) {
+    if (!isRecord(rawItem)) {
+      return NextResponse.json({ error: "One or more cart items are invalid." }, { status: 400 });
+    }
+    const item = rawItem;
+    if (
+      typeof item.posterId !== "string" ||
+      typeof item.size !== "string" ||
+      !["A4", "A3", "A2"].includes(item.size) ||
+      typeof item.frame !== "string" ||
+      !["Unframed", "Matte Black", "Crystal Acrylic", "Hazmat Yellow"].includes(item.frame) ||
+      typeof item.quantity !== "number" ||
+      !Number.isInteger(item.quantity) ||
+      item.quantity < 1 ||
+      item.quantity > 100
+    ) {
+      return NextResponse.json({ error: "One or more cart items are invalid." }, { status: 400 });
+    }
+
+    const poster = getPosterForOrder(item.posterId);
+    if (!poster) {
+      return NextResponse.json({ error: "A poster in your cart is no longer available." }, { status: 400 });
+    }
+    const size = item.size as OrderItem["size"];
+    const frame = item.frame as OrderItem["frame"];
+    const variant = poster.variants.find((candidate) => candidate.size === size && candidate.frame === frame);
+    const sizeAddons = { A4: 0, A3: 200, A2: 500 };
+    const frameAddons = { Unframed: 0, "Matte Black": 250, "Crystal Acrylic": 550, "Hazmat Yellow": 400 };
+    const unitPrice = variant?.price ?? poster.base_price + sizeAddons[size] + frameAddons[frame];
+    orderItems.push({
+      posterId: poster.id,
+      title: poster.title,
+      slug: poster.slug,
+      imageUrl: poster.image_url,
+      chemicalCode: poster.chemical_code,
+      size,
+      frame,
+      unitPrice,
+      quantity: item.quantity,
+    });
+  }
+  const subtotal = orderItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  if (!Number.isSafeInteger(subtotal)) {
+    return NextResponse.json({ error: "Order total is invalid." }, { status: 400 });
+  }
+
+  const trackingCode = `AP${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+  const order = createOrder(
+    trackingCode,
+    cleanCustomer,
+    orderItems,
+    subtotal,
+  );
+  return NextResponse.json(order, { status: 201 });
+}

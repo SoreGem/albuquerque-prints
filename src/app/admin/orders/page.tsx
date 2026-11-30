@@ -1,0 +1,156 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import type { StoreOrder } from "@/types";
+
+export default function AdminOrdersPage() {
+  const router = useRouter();
+  const [orders, setOrders] = useState<StoreOrder[]>([]);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState("");
+
+  async function loadOrders() {
+    setError("");
+    const response = await fetch("/api/admin/orders");
+    const data = await response.json();
+    if (!response.ok) {
+      setError(data.error || "Unable to load orders.");
+      return;
+    }
+    setOrders(data);
+  }
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/orders")
+      .then((response) => response.json().then((data) => ({ response, data })))
+      .then(({ response, data }) => {
+        if (!active) return;
+        if (!response.ok) setError(data.error || "Unable to load orders.");
+        else setOrders(data);
+      })
+      .catch(() => {
+        if (active) setError("Unable to load orders.");
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function updateStatus(order: StoreOrder, status: string, courierName: string, trackingUrl: string) {
+    setSaving(order.tracking_code);
+    const response = await fetch(`/api/admin/orders/${encodeURIComponent(order.tracking_code)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status, courierName, trackingUrl }),
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      setError(data.error || "Unable to update order.");
+    } else {
+      await loadOrders();
+    }
+    setSaving("");
+  }
+
+  return (
+    <main className="min-h-screen bg-neutral-950 px-4 py-8 text-neutral-100">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="font-mono text-xs uppercase text-emerald-400">Admin console</p>
+            <h1 className="mt-1 text-3xl font-black uppercase">Orders</h1>
+          </div>
+          <nav className="flex gap-2 text-xs font-mono uppercase">
+            <Link href="/admin/orders" className="border border-yellow-400 bg-yellow-400 px-3 py-2 text-neutral-950">Orders</Link>
+            <Link href="/admin/posters" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Posters</Link>
+            <button
+              type="button"
+              onClick={async () => { await fetch("/api/admin/logout", { method: "POST" }); router.push("/admin/login"); }}
+              className="border border-neutral-700 px-3 py-2 hover:border-red-400"
+            >Logout</button>
+          </nav>
+        </div>
+
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            ["Received", "received"],
+            ["Processing", "processing"],
+            ["Shipped", "shipped"],
+            ["Delivered", "delivered"],
+          ].map(([label, status]) => (
+            <div key={status} className="border border-neutral-800 bg-neutral-900 p-4">
+              <p className="text-[10px] font-mono uppercase text-neutral-500">{label}</p>
+              <p className="mt-1 text-2xl font-black text-yellow-400">{orders.filter((order) => order.status === status).length}</p>
+            </div>
+          ))}
+        </div>
+
+        {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
+        {orders.length === 0 && !error && <p className="border border-dashed border-neutral-800 py-16 text-center text-sm text-neutral-500">No orders yet.</p>}
+
+        <div className="space-y-4">
+          {orders.map((order) => (
+            <article key={order.id} className="border border-neutral-800 bg-neutral-900 p-4 sm:p-5">
+              <div className="grid gap-5 lg:grid-cols-[1fr_240px]">
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-mono text-xs text-yellow-400">{order.tracking_code}</p>
+                      <p className="mt-1 font-bold">{order.customer.name}</p>
+                    </div>
+                    <p className="text-sm font-mono text-white">₹{order.subtotal}</p>
+                  </div>
+                  <p className="mt-2 text-xs text-neutral-400">{order.customer.email} · {order.customer.phone}</p>
+                  <p className="mt-1 text-xs text-neutral-400">{order.customer.address}, {order.customer.city} {order.customer.postalCode}</p>
+                  <div className="mt-4 space-y-1">
+                    {order.items.map((item, index) => (
+                      <p key={`${item.posterId}-${item.size}-${item.frame}-${index}`} className="text-xs text-neutral-300">
+                        {item.quantity}× {item.title} — {item.size} / {item.frame}
+                      </p>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-[10px] font-mono text-neutral-600">{new Date(order.created_at).toLocaleString()}</p>
+                </div>
+
+                <StatusEditor order={order} saving={saving === order.tracking_code} onSave={updateStatus} />
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function StatusEditor({
+  order,
+  saving,
+  onSave,
+}: {
+  order: StoreOrder;
+  saving: boolean;
+  onSave: (order: StoreOrder, status: string, courierName: string, trackingUrl: string) => Promise<void>;
+}) {
+  const [status, setStatus] = useState<"received" | "processing" | "shipped" | "delivered">(order.status);
+  const [courierName, setCourierName] = useState(order.courier_name || "");
+  const [trackingUrl, setTrackingUrl] = useState(order.tracking_url || "");
+  return (
+    <div className="space-y-2 border-t border-neutral-800 pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+      <label className="block text-[10px] font-mono uppercase text-neutral-500">
+        Status
+        <select value={status} onChange={(event) => setStatus(event.target.value as "received" | "processing" | "shipped" | "delivered")} className="mt-1 w-full border border-neutral-700 bg-neutral-950 px-2 py-2 text-sm text-white">
+          <option value="received">Received</option>
+          <option value="processing">Processing</option>
+          <option value="shipped">Shipped</option>
+          <option value="delivered">Delivered</option>
+        </select>
+      </label>
+      <input value={courierName} onChange={(event) => setCourierName(event.target.value)} placeholder="Courier name" className="w-full border border-neutral-700 bg-neutral-950 px-2 py-2 text-xs" />
+      <input value={trackingUrl} onChange={(event) => setTrackingUrl(event.target.value)} placeholder="Courier tracking URL" className="w-full border border-neutral-700 bg-neutral-950 px-2 py-2 text-xs" />
+      <button type="button" disabled={saving} onClick={() => onSave(order, status, courierName, trackingUrl)} className="w-full bg-emerald-500 py-2 text-xs font-bold text-neutral-950 disabled:opacity-60">
+        {saving ? "Saving..." : "Update order"}
+      </button>
+    </div>
+  );
+}

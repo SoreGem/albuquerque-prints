@@ -1,13 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { POSTERS } from "@/data/posters";
+import Image from "next/image";
+import { POSTERS } from "@/data";
+import { getPosterImageUrl } from "@/lib";
 import { Search, Sparkles } from "lucide-react";
+import type { Poster } from "@/data";
 
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [posters, setPosters] = useState<Poster[]>(POSTERS);
+
+  useEffect(() => {
+    fetch("/api/posters")
+      .then((response) => response.ok ? response.json() : [])
+      .then((data: Poster[]) => {
+        if (Array.isArray(data) && data.length > 0) setPosters(data);
+      })
+      .catch(() => {});
+  }, []);
 
   const categories = [
     "All",
@@ -17,7 +30,7 @@ export default function Home() {
   ];
 
   // Filter posters based on search input and selected category tab
-  const filteredPosters = POSTERS.filter((poster) => {
+  const filteredPosters = posters.filter((poster) => {
     const matchesSearch =
       poster.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       poster.chemicalCode.toLowerCase().includes(searchQuery.toLowerCase());
@@ -150,9 +163,11 @@ export default function Home() {
               >
                 {/* Poster Image Container */}
                 <div className="relative aspect-[3/4] overflow-hidden bg-neutral-950 border-b border-neutral-800">
-                  <img
-                    src={poster.imageUrl}
+                  <Image
+                    src={getPosterImageUrl(poster.imageUrl)}
                     alt={poster.title}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90 group-hover:opacity-100"
                   />
                   {/* Periodic Element Tag Top Left */}

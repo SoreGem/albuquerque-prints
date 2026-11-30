@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useCartStore } from "@/store/cart-store";
+import Image from "next/image";
+import { useCartStore } from "@/store";
+import { getPosterImageUrl } from "@/lib";
 import {
   Trash2,
   ArrowLeft,
@@ -14,19 +15,6 @@ import {
 
 export default function CartPage() {
   const { items, updateQuantity, removeItem, getSubtotal } = useCartStore();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
-    return (
-      <main className="min-h-screen bg-neutral-950 text-white p-8 font-mono">
-        Loading batch queue...
-      </main>
-    );
-  }
 
   const subtotal = getSubtotal();
 
@@ -84,10 +72,12 @@ export default function CartPage() {
                   className="bg-neutral-900 border border-neutral-800 p-5 flex flex-col sm:flex-row gap-5 items-start sm:items-center justify-between"
                 >
                   <div className="flex gap-4 items-center">
-                    <img
-                      src={item.imageUrl}
+                    <Image
+                      src={getPosterImageUrl(item.imageUrl)}
                       alt={item.title}
-                      className="w-20 h-26 object-cover border border-neutral-800 shrink-0"
+                      width={80}
+                      height={104}
+                      className="object-cover border border-neutral-800 shrink-0"
                     />
                     <div>
                       <span className="text-[10px] font-mono text-yellow-400 uppercase font-bold">

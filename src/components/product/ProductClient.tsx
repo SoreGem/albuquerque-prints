@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Poster } from "@/data/posters";
-import { useCartStore } from "@/store/cart-store";
+import Link from "next/link";
+import Image from "next/image";
+import type { Poster } from "@/data";
+import { useCartStore } from "@/store";
+import { getPosterImageUrl, getVariantPrice } from "@/lib";
 import {
   ArrowLeft,
   Check,
@@ -11,7 +14,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 
-export default function PosterClient({ poster }: { poster: Poster }) {
+export default function ProductClient({ poster }: { poster: Poster }) {
   const [selectedSize, setSelectedSize] = useState<"A4" | "A3" | "A2">("A4");
   const [selectedFrame, setSelectedFrame] = useState<
     "Unframed" | "Matte Black" | "Crystal Acrylic" | "Hazmat Yellow"
@@ -22,21 +25,7 @@ export default function PosterClient({ poster }: { poster: Poster }) {
   // Cart Store
   const { addItem, getTotalItems } = useCartStore();
 
-  const sizeAddons = {
-    A4: 0,
-    A3: 200,
-    A2: 500,
-  };
-
-  const frameAddons = {
-    Unframed: 0,
-    "Matte Black": 250,
-    "Crystal Acrylic": 550,
-    "Hazmat Yellow": 400,
-  };
-
-  const unitPrice =
-    poster.basePrice + sizeAddons[selectedSize] + frameAddons[selectedFrame];
+  const unitPrice = getVariantPrice(poster, selectedSize, selectedFrame);
   const totalPrice = unitPrice * quantity;
 
   const frameBorderStyles = {
@@ -69,15 +58,15 @@ export default function PosterClient({ poster }: { poster: Poster }) {
       {/* Top Navbar */}
       <nav className="sticky top-0 z-40 bg-neutral-950/90 backdrop-blur-md border-b border-neutral-800">
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-          <a
+          <Link
             href="/"
             className="inline-flex items-center gap-2 text-xs font-mono text-neutral-400 hover:text-yellow-400 uppercase tracking-wider transition-colors"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Catalog
-          </a>
+          </Link>
 
           {/* Cart Page Link Button */}
-          <a
+          <Link
             href="/cart"
             className="flex items-center gap-2 px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-yellow-400 text-xs font-mono text-white transition-colors cursor-pointer"
           >
@@ -86,7 +75,7 @@ export default function PosterClient({ poster }: { poster: Poster }) {
             <span className="px-1.5 py-0.2 bg-yellow-400 text-neutral-950 font-bold text-[10px] rounded-full">
               {getTotalItems()}
             </span>
-          </a>
+          </Link>
         </div>
       </nav>
 
@@ -99,9 +88,11 @@ export default function PosterClient({ poster }: { poster: Poster }) {
               <div
                 className={`transition-all duration-300 max-w-sm w-full aspect-[3/4] relative ${frameBorderStyles[selectedFrame]}`}
               >
-                <img
-                  src={poster.imageUrl}
+                <Image
+                  src={getPosterImageUrl(poster.imageUrl)}
                   alt={poster.title}
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 50vw"
                   className="w-full h-full object-cover"
                 />
 
@@ -320,7 +311,7 @@ export default function PosterClient({ poster }: { poster: Poster }) {
               {addedNotice && (
                 <div className="bg-emerald-950 border border-emerald-500 p-2.5 text-center text-xs font-mono text-emerald-300 flex items-center justify-center gap-2">
                   <Check className="w-4 h-4 text-emerald-400" />
-                  Specimen staged in your Batch Queue! Click "Batch Queue" above
+                  Specimen staged in your Batch Queue! Click &quot;Batch Queue&quot; above
                   or view cart.
                 </div>
               )}

@@ -1,26 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useCartStore } from "@/store/cart-store";
+import Link from "next/link";
+import Image from "next/image";
+import { useCartStore } from "@/store";
+import { getPosterImageUrl } from "@/lib";
 import { X, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 
 export default function CartDrawer() {
   const { items, isOpen, closeCart, updateQuantity, removeItem, getSubtotal } =
     useCartStore();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted || !isOpen) return null;
+  if (!isOpen) return null;
 
   const subtotal = getSubtotal();
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Dark overlay backdrop (clicking it closes the cart) */}
-      <div
+      <button
+        type="button"
+        aria-label="Close cart drawer"
         onClick={closeCart}
         className="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
       />
@@ -70,10 +68,12 @@ export default function CartDrawer() {
                   key={item.id}
                   className="bg-neutral-900 border border-neutral-800 p-3.5 flex gap-3 items-center justify-between"
                 >
-                  <img
-                    src={item.imageUrl}
+                  <Image
+                    src={getPosterImageUrl(item.imageUrl)}
                     alt={item.title}
-                    className="w-14 h-18 object-cover border border-neutral-800 shrink-0"
+                    width={56}
+                    height={72}
+                    className="object-cover border border-neutral-800 shrink-0"
                   />
 
                   <div className="flex-1 min-w-0">
@@ -143,14 +143,14 @@ export default function CartDrawer() {
                 </span>
               </div>
 
-              <a
+              <Link
                 href="/checkout"
                 onClick={closeCart}
                 className="w-full py-3.5 bg-yellow-400 hover:bg-yellow-300 text-neutral-950 font-black text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>Proceed to Checkout</span>
                 <ArrowRight className="w-4 h-4" />
-              </a>
+              </Link>
             </div>
           )}
         </aside>

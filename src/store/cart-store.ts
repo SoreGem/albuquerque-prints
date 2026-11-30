@@ -1,18 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-
-export interface CartItem {
-  id: string; // e.g. "i-am-the-danger-A3-Matte Black"
-  posterId: string;
-  title: string;
-  slug: string;
-  imageUrl: string;
-  chemicalCode: string;
-  size: "A4" | "A3" | "A2";
-  frame: "Unframed" | "Matte Black" | "Crystal Acrylic" | "Hazmat Yellow";
-  unitPrice: number;
-  quantity: number;
-}
+import type { CartItem } from "@/types";
+export type { CartItem } from "@/types";
 
 interface CartStore {
   items: CartItem[];
@@ -37,6 +26,7 @@ export const useCartStore = create<CartStore>()(
       closeCart: () => set({ isOpen: false }),
 
       addItem: (newItem) => {
+        const safeQuantity = Math.max(1, Math.floor(newItem.quantity));
         const id = `${newItem.posterId}-${newItem.size}-${newItem.frame}`;
         const existing = get().items.find((item) => item.id === id);
 
@@ -44,14 +34,14 @@ export const useCartStore = create<CartStore>()(
           set({
             items: get().items.map((item) =>
               item.id === id
-                ? { ...item, quantity: item.quantity + newItem.quantity }
+                ? { ...item, quantity: item.quantity + safeQuantity }
                 : item,
             ),
-            isOpen: true, // Automatically slide open the cart drawer!
+            isOpen: true,
           });
         } else {
           set({
-            items: [...get().items, { ...newItem, id }],
+            items: [...get().items, { ...newItem, id, quantity: safeQuantity }],
             isOpen: true,
           });
         }
@@ -62,13 +52,18 @@ export const useCartStore = create<CartStore>()(
       },
 
       updateQuantity: (id, quantity) => {
-        if (quantity <= 0) {
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+          get().removeItem(id);
+          return;
+        }
+        const safeQuantity = Math.floor(quantity);
+        if (safeQuantity < 1) {
           get().removeItem(id);
           return;
         }
         set({
           items: get().items.map((item) =>
-            item.id === id ? { ...item, quantity } : item,
+            item.id === id ? { ...item, quantity: safeQuantity } : item,
           ),
         });
       },
@@ -88,6 +83,31 @@ export const useCartStore = create<CartStore>()(
     }),
     {
       name: "albuquerque-cart-storage",
+      merge: (persistedState, currentState) => {
+        const persisted = persistedState as Partial<CartStore>;
+        const items = Array.isArray(persisted.items)
+          ? persisted.items
+              .filter(
+                (item) =>
+                  item &&
+                  typeof item.id === "string" &&
+                  Number.isFinite(item.unitPrice) &&
+                  item.unitPrice >= 0 &&
+                  Number.isFinite(item.quantity),
+              )
+              .map((item) => ({
+                ...item,
+                quantity: Math.max(1, Math.floor(item.quantity)),
+              }))
+          : [];
+
+        return {
+          ...currentState,
+          ...persisted,
+          items,
+          isOpen: false,
+        };
+      },
     },
   ),
 );
