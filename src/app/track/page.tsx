@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PackageSearch } from "lucide-react";
+import { StoreNavigationMenu } from "@/components/layout";
 
 export default function TrackPage() {
   const router = useRouter();
@@ -17,7 +18,11 @@ export default function TrackPage() {
 
   return (
     <main className="min-h-[70vh] bg-neutral-950 px-4 py-16 text-neutral-100">
-      <div className="mx-auto max-w-xl border border-neutral-800 bg-neutral-900 p-6 sm:p-8">
+      <div className="mx-auto max-w-xl">
+        <div className="mb-4 flex justify-end">
+          <StoreNavigationMenu />
+        </div>
+        <div className="border border-neutral-800 bg-neutral-900 p-6 sm:p-8">
         <PackageSearch className="mb-4 h-10 w-10 text-yellow-400" />
         <h1 className="text-3xl font-black uppercase">Track your order</h1>
         <p className="mt-2 text-sm text-neutral-400">Enter the tracking code sent after checkout.</p>
@@ -36,6 +41,7 @@ export default function TrackPage() {
         <Link href="/" className="mt-6 inline-block text-xs text-neutral-500 hover:text-white">
           Return to catalog
         </Link>
+        </div>
       </div>
     </main>
   );

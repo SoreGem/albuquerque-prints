@@ -6,6 +6,7 @@ import Image from "next/image";
 import type { Poster } from "@/data";
 import { useCartStore } from "@/store";
 import { getPosterImageUrl, getVariantPrice } from "@/lib";
+import { StoreNavigationMenu } from "@/components/layout";
 import {
   ArrowLeft,
   Check,
@@ -66,16 +67,19 @@ export default function ProductClient({ poster }: { poster: Poster }) {
           </Link>
 
           {/* Cart Page Link Button */}
-          <Link
-            href="/cart"
-            className="flex items-center gap-2 px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-yellow-400 text-xs font-mono text-white transition-colors cursor-pointer"
-          >
-            <ShoppingBag className="w-4 h-4 text-yellow-400" />
-            <span>Batch Queue</span>
-            <span className="px-1.5 py-0.2 bg-yellow-400 text-neutral-950 font-bold text-[10px] rounded-full">
-              {getTotalItems()}
-            </span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/cart"
+              className="flex items-center gap-2 px-3.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-yellow-400 text-xs font-mono text-white transition-colors cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4 text-yellow-400" />
+              <span>Batch Queue</span>
+              <span className="px-1.5 py-0.2 bg-yellow-400 text-neutral-950 font-bold text-[10px] rounded-full">
+                {getTotalItems()}
+              </span>
+            </Link>
+            <StoreNavigationMenu />
+          </div>
         </div>
       </nav>
 

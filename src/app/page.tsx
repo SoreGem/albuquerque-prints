@@ -7,6 +7,7 @@ import { POSTERS } from "@/data";
 import { getPosterImageUrl } from "@/lib";
 import { Search, Sparkles } from "lucide-react";
 import type { Poster } from "@/data";
+import { StoreNavigationMenu } from "@/components/layout";
 
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -15,7 +16,7 @@ export default function Home() {
 
   useEffect(() => {
     fetch("/api/posters")
-      .then((response) => response.ok ? response.json() : [])
+      .then((response) => (response.ok ? response.json() : []))
       .then((data: Poster[]) => {
         if (Array.isArray(data) && data.length > 0) setPosters(data);
       })
@@ -48,32 +49,32 @@ export default function Home() {
           <Link href="/" className="flex items-center gap-1.5 group">
             <div className="w-10 h-10 bg-emerald-900 border-2 border-emerald-500 flex flex-col justify-between p-0.5 text-center font-mono">
               <span className="text-[8px] text-emerald-300 leading-none text-left">
-                35
+                74
               </span>
               <span className="text-lg font-bold text-white leading-none">
-                Br
+                W
               </span>
               <span className="text-[6px] text-emerald-300 uppercase leading-none">
-                Bromine
+                Tungsten
               </span>
             </div>
             <span className="text-xl font-black uppercase text-white tracking-wide">
-              eaking
+              allfy
             </span>
 
             <div className="w-10 h-10 bg-emerald-900 border-2 border-emerald-500 flex flex-col justify-between p-0.5 text-center font-mono ml-1.5">
               <span className="text-[8px] text-emerald-300 leading-none text-left">
-                56
+                18
               </span>
               <span className="text-lg font-bold text-white leading-none">
-                Ba
+                Ar
               </span>
               <span className="text-[6px] text-emerald-300 uppercase leading-none">
-                Barium
+                Argon
               </span>
             </div>
             <span className="text-xl font-black uppercase text-white tracking-wide">
-              d Prints
+              ts
             </span>
           </Link>
 
@@ -85,6 +86,7 @@ export default function Home() {
             <span className="text-neutral-400 hidden sm:inline">
               Purity 99.1%
             </span>
+            <StoreNavigationMenu />
           </div>
         </div>
       </header>

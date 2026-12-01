@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { STORE_DETAILS } from "@/constants";
 
@@ -11,7 +10,7 @@ export default function Footer() {
   return (
     <footer className="border-t border-neutral-800 bg-neutral-950">
       <div className="max-w-6xl mx-auto px-4 py-10">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-3">
             <h2 className="text-lg font-black uppercase text-white">
               {STORE_DETAILS.brandName}
@@ -19,23 +18,6 @@ export default function Footer() {
             <p className="max-w-md text-sm leading-relaxed text-neutral-400">
               {STORE_DETAILS.description}
             </p>
-          </div>
-
-          <div>
-            <h3 className="mb-3 text-xs font-mono font-bold uppercase tracking-wider text-yellow-400">
-              Shop
-            </h3>
-            <nav className="space-y-2 text-sm text-neutral-400" aria-label="Footer shop links">
-              <Link href="/" className="block hover:text-white transition-colors">
-                Catalog
-              </Link>
-              <Link href="/cart" className="block hover:text-white transition-colors">
-                Cart
-              </Link>
-              <Link href="/track" className="block hover:text-white transition-colors">
-                Track Order
-              </Link>
-            </nav>
           </div>
 
           <div>
