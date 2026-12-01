@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, ShoppingBag } from "lucide-react";
 import { useCartStore } from "@/store";
+import { StoreNavigationMenu } from "@/components/layout";
 
 export default function CheckoutPage() {
   const { items, getSubtotal, clearCart } = useCartStore();
@@ -56,7 +57,10 @@ export default function CheckoutPage() {
 
   if (submitted) {
     return (
-      <main className="min-h-screen bg-neutral-950 text-neutral-100 grid place-items-center px-4">
+      <main className="relative min-h-screen bg-neutral-950 text-neutral-100 grid place-items-center px-4">
+        <div className="absolute right-4 top-4">
+          <StoreNavigationMenu />
+        </div>
         <div className="max-w-md text-center space-y-5 border border-emerald-500/40 bg-neutral-900 p-8">
           <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
           <h1 className="text-2xl font-black uppercase">Order received</h1>
@@ -82,7 +86,10 @@ export default function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <main className="min-h-screen bg-neutral-950 text-neutral-100 grid place-items-center px-4">
+      <main className="relative min-h-screen bg-neutral-950 text-neutral-100 grid place-items-center px-4">
+        <div className="absolute right-4 top-4">
+          <StoreNavigationMenu />
+        </div>
         <div className="max-w-md text-center space-y-5">
           <ShoppingBag className="w-12 h-12 text-neutral-600 mx-auto" />
           <h1 className="text-2xl font-black uppercase">Your batch is empty</h1>
@@ -98,9 +105,12 @@ export default function CheckoutPage() {
   return (
     <main className="min-h-screen bg-neutral-950 text-neutral-100 px-4 py-10">
       <div className="max-w-3xl mx-auto">
-        <Link href="/cart" className="inline-flex items-center gap-2 text-xs font-mono text-neutral-400 hover:text-yellow-400 uppercase mb-8">
-          <ArrowLeft className="w-4 h-4" /> Back to cart
-        </Link>
+        <div className="mb-8 flex items-center justify-between gap-3">
+          <Link href="/cart" className="inline-flex items-center gap-2 text-xs font-mono text-neutral-400 hover:text-yellow-400 uppercase">
+            <ArrowLeft className="w-4 h-4" /> Back to cart
+          </Link>
+          <StoreNavigationMenu />
+        </div>
         <h1 className="text-3xl font-black uppercase mb-8">Checkout</h1>
         <form onSubmit={handleSubmit} className="grid md:grid-cols-[1fr_240px] gap-6">
           <div className="space-y-4 bg-neutral-900 border border-neutral-800 p-5">

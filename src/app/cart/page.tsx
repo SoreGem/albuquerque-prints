@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useCartStore } from "@/store";
 import { getPosterImageUrl } from "@/lib";
+import { StoreNavigationMenu } from "@/components/layout";
 import {
   Trash2,
   ArrowLeft,
@@ -29,9 +30,12 @@ export default function CartPage() {
           >
             <ArrowLeft className="w-4 h-4" /> Return to Catalog
           </Link>
-          <span className="text-xs font-mono text-yellow-400 font-bold uppercase">
-            🧪 Batch Queue Review
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-xs font-mono font-bold uppercase text-yellow-400 sm:inline">
+              🧪 Batch Queue Review
+            </span>
+            <StoreNavigationMenu />
+          </div>
         </div>
       </header>
 

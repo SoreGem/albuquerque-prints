@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, PackageCheck, PackageSearch, Truck } from "lucide-react";
+import { StoreNavigationMenu } from "@/components/layout";
 
 const steps = [
   { key: "received", label: "Received" },
@@ -41,7 +42,10 @@ export default function TrackingResultPage({
 
   if (error) {
     return (
-      <main className="min-h-[70vh] px-4 py-16 grid place-items-center bg-neutral-950 text-neutral-100">
+      <main className="relative min-h-[70vh] px-4 py-16 grid place-items-center bg-neutral-950 text-neutral-100">
+        <div className="absolute right-4 top-4">
+          <StoreNavigationMenu />
+        </div>
         <div className="max-w-md text-center space-y-4">
           <PackageSearch className="mx-auto h-12 w-12 text-neutral-600" />
           <h1 className="text-2xl font-black uppercase">Order not found</h1>
@@ -53,7 +57,14 @@ export default function TrackingResultPage({
   }
 
   if (!order) {
-    return <main className="min-h-[70vh] bg-neutral-950 px-4 py-16 font-mono text-neutral-400">Loading tracking details...</main>;
+    return (
+      <main className="min-h-[70vh] bg-neutral-950 px-4 py-6 font-mono text-neutral-400">
+        <div className="mb-8 flex justify-end">
+          <StoreNavigationMenu />
+        </div>
+        Loading tracking details...
+      </main>
+    );
   }
 
   const status = String(order.status);
@@ -62,7 +73,10 @@ export default function TrackingResultPage({
   return (
     <main className="min-h-[70vh] bg-neutral-950 px-4 py-12 text-neutral-100">
       <div className="mx-auto max-w-3xl space-y-6">
-        <Link href="/track" className="text-xs font-mono uppercase text-neutral-500 hover:text-white">← Track another order</Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/track" className="text-xs font-mono uppercase text-neutral-500 hover:text-white">← Track another order</Link>
+          <StoreNavigationMenu />
+        </div>
         <div className="border border-neutral-800 bg-neutral-900 p-5 sm:p-8">
           <div className="flex items-center gap-3">
             {status === "delivered" ? <PackageCheck className="h-9 w-9 text-emerald-400" /> : <Truck className="h-9 w-9 text-yellow-400" />}
