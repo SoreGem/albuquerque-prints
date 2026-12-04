@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useCartStore } from "@/store";
-import { getPosterImageUrl } from "@/lib";
+import { getPosterImageUrl, isUploadedPosterImage } from "@/lib";
 import { StoreNavigationMenu } from "@/components/layout";
 import {
   Trash2,
@@ -78,6 +78,7 @@ export default function CartPage() {
                   <div className="flex gap-4 items-center">
                     <Image
                       src={getPosterImageUrl(item.imageUrl)}
+                      unoptimized={isUploadedPosterImage(getPosterImageUrl(item.imageUrl))}
                       alt={item.title}
                       width={80}
                       height={104}

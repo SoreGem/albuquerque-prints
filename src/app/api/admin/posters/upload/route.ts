@@ -1,7 +1,6 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
+import { getPosterImageBucket, posterImageKey } from "@/lib/imageStorage";
 
 const imageTypes = {
   "image/jpeg": "jpg",
@@ -9,10 +8,6 @@ const imageTypes = {
   "image/webp": "webp",
   "image/gif": "gif",
 } as const;
-
-function getUploadDirectory() {
-  return path.join(process.cwd(), "data", "uploads", "posters");
-}
 
 export async function POST(request: NextRequest) {
   if (!(await isAdminRequest(request))) {
@@ -33,13 +28,14 @@ export async function POST(request: NextRequest) {
 
   const extension = imageTypes[file.type as keyof typeof imageTypes];
   const filename = `${crypto.randomUUID()}.${extension}`;
-  const directory = getUploadDirectory();
   const imageBytes = new Uint8Array(await file.arrayBuffer());
   if (!hasValidImageSignature(file.type, imageBytes)) {
     return NextResponse.json({ error: "Image contents do not match the selected image type." }, { status: 400 });
   }
-  await mkdir(directory, { recursive: true });
-  await writeFile(path.join(directory, filename), imageBytes, { flag: "wx" });
+  const bucket = await getPosterImageBucket();
+  await bucket.put(posterImageKey(filename), imageBytes, {
+    httpMetadata: { contentType: file.type },
+  });
 
   return NextResponse.json({ url: `/api/images/${filename}` });
 }

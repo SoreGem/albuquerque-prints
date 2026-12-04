@@ -1,6 +1,5 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import { getPosterImageBucket, posterImageKey } from "@/lib/imageStorage";
 
 const contentTypes: Record<string, string> = {
   jpg: "image/jpeg",
@@ -17,20 +16,16 @@ export async function GET(
   const match = /^([a-f0-9-]{36})\.(jpg|png|webp|gif)$/i.exec(filename);
   if (!match) return new NextResponse("Not found", { status: 404 });
 
-  const directory = path.join(process.cwd(), "data", "uploads", "posters");
-  try {
-    const image = await readFile(path.join(directory, filename));
-    return new Response(image, {
-      headers: {
-        "Content-Type": contentTypes[match[2].toLowerCase()],
-        "Cache-Control": "public, max-age=31536000, immutable",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch (error) {
-    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
-      return new NextResponse("Not found", { status: 404 });
-    }
-    throw error;
-  }
+  const bucket = await getPosterImageBucket();
+  const object = await bucket.get(posterImageKey(filename.toLowerCase()));
+  if (!object) return new NextResponse("Not found", { status: 404 });
+
+  return new Response(object.body, {
+    headers: {
+      "Content-Type": contentTypes[match[2].toLowerCase()],
+      "Cache-Control": "public, max-age=31536000, immutable",
+      ETag: object.httpEtag,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

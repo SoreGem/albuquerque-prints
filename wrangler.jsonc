@@ -1,0 +1,40 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "albuquerque-prints",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			// Self-reference used by OpenNext for cache revalidation; must match "name".
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "albuquerque-prints"
+		}
+	],
+	"r2_buckets": [
+		{
+			// Poster images uploaded from /admin/posters
+			"binding": "POSTER_IMAGES",
+			"bucket_name": "albuquerque-prints-images"
+		},
+		{
+			// Next.js incremental cache (see https://opennext.js.org/cloudflare/caching)
+			"binding": "NEXT_INC_CACHE_R2_BUCKET",
+			"bucket_name": "albuquerque-prints-cache"
+		}
+	],
+	"images": {
+		// Next.js <Image> optimization through Cloudflare Images (free monthly allowance)
+		"binding": "IMAGES"
+	},
+	"observability": {
+		"enabled": true
+	}
+	// Secrets (never commit them) are set with `npx wrangler secret put <NAME>`:
+	// ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_AUTH_TOKEN,
+	// RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET
+}

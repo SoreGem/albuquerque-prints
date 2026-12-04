@@ -6,5 +6,5 @@ export async function GET(request: NextRequest) {
   if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
-  return NextResponse.json(listOrders());
+  return NextResponse.json(await listOrders());
 }

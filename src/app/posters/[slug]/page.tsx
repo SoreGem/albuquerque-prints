@@ -8,7 +8,7 @@ export default async function PosterDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const row = getPosterBySlug(slug);
+  const row = await getPosterBySlug(slug);
   const poster = row && {
     id: row.id,
     title: row.title,

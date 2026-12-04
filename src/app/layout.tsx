@@ -4,8 +4,8 @@ import { CartDrawer } from "@/components/cart";
 import { Footer } from "@/components/layout";
 
 export const metadata: Metadata = {
-  title: "Albuquerque Prints • Breaking Bad Poster Laboratory",
-  description: "Museum-grade Breaking Bad prints on 300 GSM lab paper.",
+  title: "Albuquerque Prints • Desert Lab Poster Studio",
+  description: "Museum-grade desert-noir and chemistry-lab prints on 300 GSM archival paper.",
   icons: {
     icon: [],
   },

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Poster } from "@/data";
 import { useCartStore } from "@/store";
-import { getPosterImageUrl, getVariantPrice } from "@/lib";
+import { getPosterImageUrl, getVariantPrice, isUploadedPosterImage } from "@/lib";
 import { StoreNavigationMenu } from "@/components/layout";
 import {
   ArrowLeft,
@@ -94,6 +94,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
               >
                 <Image
                   src={getPosterImageUrl(poster.imageUrl)}
+                  unoptimized={isUploadedPosterImage(getPosterImageUrl(poster.imageUrl))}
                   alt={poster.title}
                   fill
                   sizes="(max-width: 1024px) 100vw, 50vw"
@@ -224,7 +225,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                   {
                     id: "Crystal Acrylic" as const,
                     label: "Crystal Acrylic Frame",
-                    sub: "99.1% pure float glass",
+                    sub: "Optically clear float glass",
                     extra: "+₹550",
                   },
                   {

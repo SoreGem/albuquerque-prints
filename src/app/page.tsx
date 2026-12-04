@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { POSTERS } from "@/data";
-import { getPosterImageUrl } from "@/lib";
+import { getPosterImageUrl, isUploadedPosterImage } from "@/lib";
 import { Search, Sparkles } from "lucide-react";
 import type { Poster } from "@/data";
 import { StoreNavigationMenu } from "@/components/layout";
@@ -27,7 +27,7 @@ export default function Home() {
     "All",
     "Albuquerque Noir",
     "Chemical Blue",
-    "Vamonos Collectibles",
+    "Desert Roadside",
   ];
 
   // Filter posters based on search input and selected category tab
@@ -45,7 +45,7 @@ export default function Home() {
       {/* 1. Header with Periodic Table Logo */}
       <header className="sticky top-0 z-40 bg-neutral-950/90 backdrop-blur-md border-b border-neutral-800">
         <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          {/* Logo: [Br]eaking [Ba]d Prints */}
+          {/* Logo: [W]allfy [Ar]ts periodic tiles */}
           <Link href="/" className="flex items-center gap-1.5 group">
             <div className="w-10 h-10 bg-emerald-900 border-2 border-emerald-500 flex flex-col justify-between p-0.5 text-center font-mono">
               <span className="text-[8px] text-emerald-300 leading-none text-left">
@@ -84,7 +84,7 @@ export default function Home() {
               ⚠️ HAZMAT LAB
             </span>
             <span className="text-neutral-400 hidden sm:inline">
-              Purity 99.1%
+              Lab Grade · 300 GSM
             </span>
             <StoreNavigationMenu />
           </div>
@@ -98,7 +98,7 @@ export default function Home() {
           Museum Grade Archival Posters
         </div>
         <h1 className="text-4xl md:text-6xl font-black tracking-tight text-white uppercase">
-          Say My <span className="text-yellow-400">Name.</span>
+          Pure. Precise. <span className="text-yellow-400">Printed.</span>
         </h1>
         <p className="text-neutral-400 max-w-xl mx-auto text-sm md:text-base">
           Heavyweight matte prints inspired by the New Mexico desert and the
@@ -167,6 +167,7 @@ export default function Home() {
                 <div className="relative aspect-[3/4] overflow-hidden bg-neutral-950 border-b border-neutral-800">
                   <Image
                     src={getPosterImageUrl(poster.imageUrl)}
+                    unoptimized={isUploadedPosterImage(getPosterImageUrl(poster.imageUrl))}
                     alt={poster.title}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"

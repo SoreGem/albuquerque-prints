@@ -1,32 +1,120 @@
 # Albuquerque Prints
 
-A Next.js storefront for configuring and purchasing themed poster prints.
+A Next.js storefront for desert-noir and chemistry-lab themed poster prints, with an admin console, order tracking, and Razorpay checkout.
 
-## Development
+## Architecture (free tier)
+
+| Part | Service | Notes |
+|---|---|---|
+| App (pages + API routes) | **Cloudflare Workers** via [OpenNext](https://opennext.js.org/cloudflare) | `wrangler.jsonc`, `open-next.config.ts` |
+| Database (posters, orders) | **Turso** (hosted libSQL / SQLite) | Schema in `scripts/schema.sql` |
+| Poster images | **Cloudflare R2** bucket `albuquerque-prints-images` | Uploaded from `/admin/posters`, served by `/api/images/*` |
+| Next.js cache | R2 bucket `albuquerque-prints-cache` | Required by OpenNext |
+| Payments | **Razorpay** (optional until configured) | Without keys, orders are taken as "Manual payment" |
+
+## Local development
+
+Requires Node.js 22.13+.
 
 ```bash
 npm install
+cp .env.example .env.local      # set ADMIN_PASSWORD; keep TURSO_DATABASE_URL=file:data/store.db
+npm run db:setup                # creates tables + seeds starter posters
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000`. The admin console is at `/admin/login`.
+In `next dev`, the R2 bucket is emulated locally (stored under `.wrangler/`).
 
-## Quality checks
+Quality checks: `npm run lint` and `npm run build`.
+
+## One-time production setup
+
+You need free accounts on [Cloudflare](https://dash.cloudflare.com) and [Turso](https://turso.tech).
+
+### 1. Turso database
 
 ```bash
-npm run lint
-npm run build
+# install the Turso CLI: https://docs.turso.tech/cli/installation  (on Windows use WSL, or the Turso web dashboard)
+turso auth login
+turso db create albuquerque-prints
+turso db show --url albuquerque-prints      # → libsql://...
+turso db tokens create albuquerque-prints   # → auth token
 ```
 
-## Admin and order setup
+Create the tables and seed data from your machine:
 
-The backend runs in Next.js Route Handlers and stores data in the built-in Node.js SQLite database. Poster images are stored on disk.
+```bash
+# PowerShell
+$env:TURSO_DATABASE_URL="libsql://..."; $env:TURSO_AUTH_TOKEN="..."; npm run db:setup
+```
 
-1. Use Node.js 22.13 or newer.
-2. Copy `.env.example` to `.env.local` and set a long, unique `ADMIN_PASSWORD`.
-3. Keep the project `data` directory on a persistent disk. The app creates `data/store.sqlite` and `data/uploads/posters` automatically.
-4. Start the server with `npm run dev` or `npm run start`.
-5. Open `/admin/login` to manage posters and orders.
-6. Open `/track` or use `/track/<tracking-code>` for public order tracking.
+### 2. Cloudflare R2 buckets
 
-Back up the SQLite database and uploads directory together. This local-storage setup is intended for a single self-hosted application instance; use shared storage or a client/server database before running multiple instances.
+R2 must be enabled once in the Cloudflare dashboard (R2 → Get started). Then:
+
+```bash
+npx wrangler login
+npx wrangler r2 bucket create albuquerque-prints-images
+npx wrangler r2 bucket create albuquerque-prints-cache
+```
+
+### 3. Deploy
+
+`opennextjs-cloudflare build` needs symlink support, which Windows only allows with
+Developer Mode on. The simplest route is to let Cloudflare build from GitHub:
+
+1. Cloudflare dashboard → **Workers & Pages → Create → Import a repository** → pick this repo.
+2. Build command: `npx opennextjs-cloudflare build`
+3. Deploy command: `npx opennextjs-cloudflare deploy`
+4. Every push to `main` then redeploys automatically.
+
+(Alternatively, on macOS/Linux/WSL or Windows with Developer Mode: `npm run deploy`.)
+
+### 4. Secrets
+
+Set these once (they persist across deploys). Each command prompts for the value:
+
+```bash
+npx wrangler secret put ADMIN_PASSWORD
+npx wrangler secret put TURSO_DATABASE_URL
+npx wrangler secret put TURSO_AUTH_TOKEN
+```
+
+The site is then live at `https://albuquerque-prints.<your-subdomain>.workers.dev`.
+A custom domain can be added later under the Worker's **Settings → Domains & Routes**.
+
+## Connecting Razorpay (later)
+
+Everything is already built: checkout, signature verification, webhook, retry for
+unfinished payments, and payment status in the admin. It switches on automatically
+once the keys exist. The live checklist is at **`/admin/payments`**.
+
+1. Fill in business contact details in `src/constants/storeDetails.ts` and review the
+   policy pages (`/policies/terms`, `privacy`, `refunds`, `shipping`, `contact`).
+   Razorpay checks these during activation.
+2. Create a Razorpay account, then Dashboard → Account & Settings → API Keys (start with **Test mode**).
+3. `npx wrangler secret put RAZORPAY_KEY_ID` and `npx wrangler secret put RAZORPAY_KEY_SECRET`
+4. Dashboard → Webhooks → add `https://<your-site>/api/payments/razorpay/webhook`
+   with events `payment.captured`, `order.paid`, `payment.failed`, then
+   `npx wrangler secret put RAZORPAY_WEBHOOK_SECRET` with the same secret.
+5. Place a test order; it should show as **paid** in `/admin/orders`. Swap in live keys when activated.
+
+### Order and payment flow
+
+```
+Checkout ─► POST /api/orders ─► creates Razorpay order + DB order (status: pending_payment)
+        ◄─ Razorpay Checkout opens in the browser
+Payment ─► POST /api/payments/razorpay/verify  (HMAC signature check) ─► status: received, payment: paid
+Razorpay ─► POST /api/payments/razorpay/webhook (backup if the browser closed early)
+```
+
+Prices are always recalculated on the server from the database; the browser's cart prices are never trusted.
+
+## Free-tier limits to watch
+
+- **Workers Free**: 100k requests/day, 10 ms CPU per request, 3 MiB compressed Worker size.
+  If a deploy fails on size or pages hit CPU limits, Workers Paid is $5/month.
+- **R2**: 10 GB storage free, no egress fees.
+- **Turso**: generous free tier for a small store.
+- **Cloudflare Images** (used by `next/image` for remote images): free monthly transformation allowance.

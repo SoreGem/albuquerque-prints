@@ -8,8 +8,8 @@ export interface Poster {
   id: string;
   title: string;
   slug: string;
-  category: "Albuquerque Noir" | "Chemical Blue" | "Vamonos Collectibles";
-  elementSymbol: string; // e.g., "Br", "Ba", "He"
+  category: "Albuquerque Noir" | "Chemical Blue" | "Desert Roadside";
+  elementSymbol: string; // e.g., "He", "Ne", "Cr"
   atomicNumber: number;
   chemicalCode: string;
   purity: string;
@@ -22,16 +22,16 @@ export interface Poster {
 export const POSTERS: Poster[] = [
   {
     id: "1",
-    title: "I Am The Danger",
-    slug: "i-am-the-danger",
+    title: "Emerald Hour",
+    slug: "emerald-hour",
     category: "Albuquerque Noir",
     elementSymbol: "He",
     atomicNumber: 2,
-    chemicalCode: "HE-991",
-    purity: "99.1%",
+    chemicalCode: "HE-002",
+    purity: "98.7%",
     basePrice: 499,
     description:
-      "Monochrome Heisenberg portrait cast against a toxic emerald glow with laboratory coordinate typography.",
+      "Monochrome desert silhouette under a toxic emerald sky, framed by laboratory coordinate typography.",
     imageUrl:
       "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1000&q=80",
     variants: [
@@ -44,16 +44,16 @@ export const POSTERS: Poster[] = [
   },
   {
     id: "2",
-    title: "The 99.1% Molecular Blueprint",
-    slug: "the-99-1-molecular-blueprint",
+    title: "Molecular Blueprint No. 29",
+    slug: "molecular-blueprint-no-29",
     category: "Chemical Blue",
-    elementSymbol: "Me",
-    atomicNumber: 10,
-    chemicalCode: "C10H15N",
-    purity: "99.1%",
+    elementSymbol: "Cu",
+    atomicNumber: 29,
+    chemicalCode: "CUSO4-5H2O",
+    purity: "97.4%",
     basePrice: 599,
     description:
-      "Detailed laboratory blueprint of chemical reaction apparatus, flasks, and the molecular formula on cyanotype paper.",
+      "Detailed laboratory blueprint of flasks, condensers and reaction apparatus, rendered in copper-sulfate blue on cyanotype paper.",
     imageUrl:
       "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1000&q=80",
     variants: [
@@ -66,16 +66,16 @@ export const POSTERS: Poster[] = [
   },
   {
     id: "3",
-    title: "Better Call Saul: 505-842-5662",
-    slug: "better-call-saul",
-    category: "Vamonos Collectibles",
-    elementSymbol: "Sa",
-    atomicNumber: 42,
-    chemicalCode: "SG-1992",
+    title: "Neon Vacancy Motel",
+    slug: "neon-vacancy-motel",
+    category: "Desert Roadside",
+    elementSymbol: "Ne",
+    atomicNumber: 10,
+    chemicalCode: "NE-066",
     purity: "95.0%",
     basePrice: 449,
     description:
-      "Distressed retro billboard aesthetic celebrating Albuquerque’s most enterprising attorney. Constitution included.",
+      "Distressed retro roadside billboard with buzzing neon and a vacancy sign glowing over the high desert.",
     imageUrl:
       "https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=1000&q=80",
     variants: [
@@ -88,16 +88,16 @@ export const POSTERS: Poster[] = [
   },
   {
     id: "4",
-    title: "Los Pollos Hermanos Crest",
-    slug: "los-pollos-hermanos",
-    category: "Vamonos Collectibles",
-    elementSymbol: "Po",
-    atomicNumber: 84,
-    chemicalCode: "GF-001",
+    title: "High Desert Diner Crest",
+    slug: "high-desert-diner-crest",
+    category: "Desert Roadside",
+    elementSymbol: "Cr",
+    atomicNumber: 24,
+    chemicalCode: "CR-024",
     purity: "100%",
     basePrice: 529,
     description:
-      "Crisp emblem of the finest fry-cook empire in the Southwest. The secret is in the meticulous perfection.",
+      "Crisp vintage emblem for an all-night roadside diner: chrome counters, hot coffee and endless highway.",
     imageUrl:
       "https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1000&q=80",
     variants: [
@@ -109,16 +109,16 @@ export const POSTERS: Poster[] = [
   },
   {
     id: "5",
-    title: "Superlab subterranean",
-    slug: "superlab-subterranean",
+    title: "Clean Room Distillery",
+    slug: "clean-room-distillery",
     category: "Chemical Blue",
     elementSymbol: "La",
     atomicNumber: 57,
-    chemicalCode: "SL-2008",
-    purity: "99.1%",
+    chemicalCode: "LA-057",
+    purity: "99.4%",
     basePrice: 649,
     description:
-      "Industrial chrome distillation columns beneath the industrial laundry facility. Clean, clinical, untouchable.",
+      "Industrial chrome distillation columns in a sealed, spotless lab. Clean, clinical, untouchable.",
     imageUrl:
       "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1000&q=80",
     variants: [
@@ -130,16 +130,16 @@ export const POSTERS: Poster[] = [
   },
   {
     id: "6",
-    title: "Vamonos Pest Control Banner",
-    slug: "vamonos-pest-banner",
+    title: "Monsoon Over the Foothills",
+    slug: "monsoon-over-the-foothills",
     category: "Albuquerque Noir",
-    elementSymbol: "Va",
-    atomicNumber: 23,
-    chemicalCode: "VP-505",
+    elementSymbol: "Si",
+    atomicNumber: 14,
+    chemicalCode: "SI-014",
     purity: "98.5%",
     basePrice: 479,
     description:
-      "Fumigation tent aesthetic with the iconic bumblebee motif. When you need bugs exterminated quietly.",
+      "Monsoon clouds rolling over the desert foothills at dusk, printed in deep charcoal and electric yellow.",
     imageUrl:
       "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1000&q=80",
     variants: [

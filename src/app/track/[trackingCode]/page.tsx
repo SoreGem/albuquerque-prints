@@ -69,6 +69,8 @@ export default function TrackingResultPage({
 
   const status = String(order.status);
   const activeIndex = steps.findIndex((step) => step.key === status);
+  const awaitingPayment = status === "pending_payment";
+  const cancelled = status === "cancelled";
 
   return (
     <main className="min-h-[70vh] bg-neutral-950 px-4 py-12 text-neutral-100">
@@ -85,6 +87,18 @@ export default function TrackingResultPage({
               <h1 className="font-mono text-xl font-bold text-white">{trackingCode}</h1>
             </div>
           </div>
+          {awaitingPayment && (
+            <p className="mt-6 border border-yellow-400/40 bg-yellow-400/5 p-3 text-sm text-yellow-300">
+              {order.payment_status === "failed"
+                ? "The last payment attempt failed. This order will be processed once payment is completed."
+                : "Awaiting payment confirmation. This page updates once your payment is confirmed."}
+            </p>
+          )}
+          {cancelled && (
+            <p className="mt-6 border border-red-500/40 bg-red-500/5 p-3 text-sm text-red-300">
+              This order has been cancelled. Contact us if you have any questions.
+            </p>
+          )}
           <div className="mt-8 grid grid-cols-4 gap-1">
             {steps.map((step, index) => {
               const complete = index <= activeIndex;

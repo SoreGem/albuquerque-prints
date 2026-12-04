@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { updateOrder } from "@/lib/storeDb";
+import { ORDER_STATUSES } from "@/types";
 
 export async function PATCH(
   request: NextRequest,
@@ -11,8 +12,7 @@ export async function PATCH(
   }
   const { trackingCode } = await context.params;
   const body = await request.json();
-  const allowedStatuses = ["received", "processing", "shipped", "delivered"] as const;
-  if (!allowedStatuses.includes(body.status)) {
+  if (!ORDER_STATUSES.includes(body?.status)) {
     return NextResponse.json({ error: "Invalid status." }, { status: 400 });
   }
   const courierName = typeof body.courierName === "string" ? body.courierName.trim() : "";
@@ -20,7 +20,7 @@ export async function PATCH(
   if (trackingUrl && !/^https?:\/\//i.test(trackingUrl)) {
     return NextResponse.json({ error: "Tracking URL must start with http:// or https://." }, { status: 400 });
   }
-  const order = updateOrder(
+  const order = await updateOrder(
     trackingCode,
     body.status,
     courierName || null,

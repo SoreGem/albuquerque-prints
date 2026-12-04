@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { STORE_DETAILS } from "@/constants";
+import { POLICY_PAGES } from "@/constants/policies";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -10,7 +12,7 @@ export default function Footer() {
   return (
     <footer className="border-t border-neutral-800 bg-neutral-950">
       <div className="max-w-6xl mx-auto px-4 py-10">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2 space-y-3">
             <h2 className="text-lg font-black uppercase text-white">
               {STORE_DETAILS.brandName}
@@ -18,6 +20,21 @@ export default function Footer() {
             <p className="max-w-md text-sm leading-relaxed text-neutral-400">
               {STORE_DETAILS.description}
             </p>
+          </div>
+
+          <div>
+            <h3 className="mb-3 text-xs font-mono font-bold uppercase tracking-wider text-yellow-400">
+              Policies
+            </h3>
+            <ul className="space-y-2.5 text-sm text-neutral-400">
+              {POLICY_PAGES.map((page) => (
+                <li key={page.slug}>
+                  <Link href={`/policies/${page.slug}`} className="hover:text-white transition-colors">
+                    {page.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div>
