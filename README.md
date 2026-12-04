@@ -9,7 +9,7 @@ A Next.js storefront for desert-noir and chemistry-lab themed poster prints, wit
 | App (pages + API routes) | **Cloudflare Workers** via [OpenNext](https://opennext.js.org/cloudflare) | `wrangler.jsonc`, `open-next.config.ts` |
 | Database (posters, orders) | **Turso** (hosted libSQL / SQLite) | Schema in `scripts/schema.sql` |
 | Poster images | **Cloudflare R2** bucket `albuquerque-prints-images` | Uploaded from `/admin/posters`, served by `/api/images/*` |
-| Next.js cache | R2 bucket `albuquerque-prints-cache` | Required by OpenNext |
+| Next.js page cache | Worker static assets | No extra bucket needed (the app uses no ISR) |
 | Payments | **Razorpay** (optional until configured) | Without keys, orders are taken as "Manual payment" |
 
 ## Local development
@@ -56,24 +56,28 @@ R2 must be enabled once in the Cloudflare dashboard (R2 → Get started). Then:
 ```bash
 npx wrangler login
 npx wrangler r2 bucket create albuquerque-prints-images
-npx wrangler r2 bucket create albuquerque-prints-cache
 ```
 
 ### 3. Deploy
 
-`opennextjs-cloudflare build` needs symlink support, which Windows only allows with
-Developer Mode on. The simplest route is to let Cloudflare build from GitHub:
+From this machine (Windows needs **Developer Mode** on, because the build creates symlinks):
+
+```bash
+npm run deploy
+```
+
+Or let Cloudflare build from GitHub instead:
 
 1. Cloudflare dashboard → **Workers & Pages → Create → Import a repository** → pick this repo.
 2. Build command: `npx opennextjs-cloudflare build`
 3. Deploy command: `npx opennextjs-cloudflare deploy`
 4. Every push to `main` then redeploys automatically.
 
-(Alternatively, on macOS/Linux/WSL or Windows with Developer Mode: `npm run deploy`.)
-
 ### 4. Secrets
 
-Set these once (they persist across deploys). Each command prompts for the value:
+Set these once (they persist across deploys). Each command prompts for the value.
+Or keep them in a gitignored `.env.production.local` and upload them all with
+`npx wrangler secret bulk` (it takes a JSON file of name/value pairs):
 
 ```bash
 npx wrangler secret put ADMIN_PASSWORD
@@ -81,7 +85,8 @@ npx wrangler secret put TURSO_DATABASE_URL
 npx wrangler secret put TURSO_AUTH_TOKEN
 ```
 
-The site is then live at `https://albuquerque-prints.<your-subdomain>.workers.dev`.
+The site is then live at `https://albuquerque-prints.<your-subdomain>.workers.dev`
+(the first deploy can take a few minutes before its SSL certificate is ready).
 A custom domain can be added later under the Worker's **Settings → Domains & Routes**.
 
 ## Connecting Razorpay (later)
