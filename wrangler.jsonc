@@ -20,11 +20,6 @@
 			// Poster images uploaded from /admin/posters
 			"binding": "POSTER_IMAGES",
 			"bucket_name": "albuquerque-prints-images"
-		},
-		{
-			// Next.js incremental cache (see https://opennext.js.org/cloudflare/caching)
-			"binding": "NEXT_INC_CACHE_R2_BUCKET",
-			"bucket_name": "albuquerque-prints-cache"
 		}
 	],
 	"images": {
