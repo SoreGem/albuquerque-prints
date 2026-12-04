@@ -4,7 +4,7 @@ import type { PosterRecord } from "@/lib/storeDb";
 const categories: Poster["category"][] = [
   "Albuquerque Noir",
   "Chemical Blue",
-  "Vamonos Collectibles",
+  "Desert Roadside",
 ];
 const sizes = ["A4", "A3", "A2"] as const;
 const frames = ["Unframed", "Matte Black", "Crystal Acrylic", "Hazmat Yellow"] as const;

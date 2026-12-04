@@ -26,7 +26,7 @@ const emptyPoster = {
   elementSymbol: "",
   atomicNumber: 0,
   chemicalCode: "",
-  purity: "99.1%",
+  purity: "98.0%",
   basePrice: 499,
   description: "",
   imageUrl: "",
@@ -139,6 +139,7 @@ export default function AdminPostersPage() {
           <nav className="flex gap-2 text-xs font-mono uppercase">
             <Link href="/admin/orders" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Orders</Link>
             <Link href="/admin/posters" className="border border-yellow-400 bg-yellow-400 px-3 py-2 text-neutral-950">Posters</Link>
+            <Link href="/admin/payments" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Payments</Link>
           </nav>
         </div>
 
@@ -168,7 +169,7 @@ export default function AdminPostersPage() {
             <select value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))} className="mt-1 w-full border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white">
               <option>Albuquerque Noir</option>
               <option>Chemical Blue</option>
-              <option>Vamonos Collectibles</option>
+              <option>Desert Roadside</option>
             </select>
           </label>
           <label className="text-[10px] font-mono uppercase text-neutral-500">

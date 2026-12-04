@@ -3,7 +3,23 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { StoreOrder } from "@/types";
+import type { OrderStatus, StoreOrder } from "@/types";
+import { ORDER_STATUSES } from "@/types";
+
+const STATUS_LABELS: Record<OrderStatus, string> = {
+  pending_payment: "Awaiting payment",
+  received: "Received",
+  processing: "Processing",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+const PAYMENT_BADGES: Record<string, string> = {
+  paid: "border-emerald-500/50 text-emerald-400",
+  unpaid: "border-yellow-400/50 text-yellow-400",
+  failed: "border-red-500/50 text-red-400",
+};
 
 export default function AdminOrdersPage() {
   const router = useRouter();
@@ -64,6 +80,7 @@ export default function AdminOrdersPage() {
           <nav className="flex gap-2 text-xs font-mono uppercase">
             <Link href="/admin/orders" className="border border-yellow-400 bg-yellow-400 px-3 py-2 text-neutral-950">Orders</Link>
             <Link href="/admin/posters" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Posters</Link>
+            <Link href="/admin/payments" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Payments</Link>
             <button
               type="button"
               onClick={async () => { await fetch("/api/admin/logout", { method: "POST" }); router.push("/admin/login"); }}
@@ -72,13 +89,8 @@ export default function AdminOrdersPage() {
           </nav>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            ["Received", "received"],
-            ["Processing", "processing"],
-            ["Shipped", "shipped"],
-            ["Delivered", "delivered"],
-          ].map(([label, status]) => (
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {ORDER_STATUSES.map((status) => [STATUS_LABELS[status], status]).map(([label, status]) => (
             <div key={status} className="border border-neutral-800 bg-neutral-900 p-4">
               <p className="text-[10px] font-mono uppercase text-neutral-500">{label}</p>
               <p className="mt-1 text-2xl font-black text-yellow-400">{orders.filter((order) => order.status === status).length}</p>
@@ -101,6 +113,17 @@ export default function AdminOrdersPage() {
                     </div>
                     <p className="text-sm font-mono text-white">₹{order.subtotal}</p>
                   </div>
+                  <p className="mt-2 flex flex-wrap gap-2 text-[10px] font-mono uppercase">
+                    <span className={`border px-2 py-0.5 ${PAYMENT_BADGES[order.payment_status] ?? "border-neutral-700"}`}>
+                      {order.payment_status}
+                    </span>
+                    <span className="border border-neutral-700 px-2 py-0.5 text-neutral-400">
+                      {order.payment_method === "razorpay" ? "Razorpay" : "Manual payment"}
+                    </span>
+                    {order.razorpay_payment_id && (
+                      <span className="border border-neutral-700 px-2 py-0.5 normal-case text-neutral-400">{order.razorpay_payment_id}</span>
+                    )}
+                  </p>
                   <p className="mt-2 text-xs text-neutral-400">{order.customer.email} · {order.customer.phone}</p>
                   <p className="mt-1 text-xs text-neutral-400">{order.customer.address}, {order.customer.city} {order.customer.postalCode}</p>
                   <div className="mt-4 space-y-1">
@@ -132,18 +155,17 @@ function StatusEditor({
   saving: boolean;
   onSave: (order: StoreOrder, status: string, courierName: string, trackingUrl: string) => Promise<void>;
 }) {
-  const [status, setStatus] = useState<"received" | "processing" | "shipped" | "delivered">(order.status);
+  const [status, setStatus] = useState<OrderStatus>(order.status);
   const [courierName, setCourierName] = useState(order.courier_name || "");
   const [trackingUrl, setTrackingUrl] = useState(order.tracking_url || "");
   return (
     <div className="space-y-2 border-t border-neutral-800 pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
       <label className="block text-[10px] font-mono uppercase text-neutral-500">
         Status
-        <select value={status} onChange={(event) => setStatus(event.target.value as "received" | "processing" | "shipped" | "delivered")} className="mt-1 w-full border border-neutral-700 bg-neutral-950 px-2 py-2 text-sm text-white">
-          <option value="received">Received</option>
-          <option value="processing">Processing</option>
-          <option value="shipped">Shipped</option>
-          <option value="delivered">Delivered</option>
+        <select value={status} onChange={(event) => setStatus(event.target.value as OrderStatus)} className="mt-1 w-full border border-neutral-700 bg-neutral-950 px-2 py-2 text-sm text-white">
+          {ORDER_STATUSES.map((value) => (
+            <option key={value} value={value}>{STATUS_LABELS[value]}</option>
+          ))}
         </select>
       </label>
       <input value={courierName} onChange={(event) => setCourierName(event.target.value)} placeholder="Courier name" className="w-full border border-neutral-700 bg-neutral-950 px-2 py-2 text-xs" />

@@ -27,3 +27,12 @@ export function getVariantPrice(
   };
   return poster.basePrice + sizePrices[size] + framePrices[frame];
 }
+
+/**
+ * Images uploaded through the admin are served by /api/images from R2. The
+ * Cloudflare image optimizer can only read static assets or remote URLs, so these
+ * are rendered without optimization (uploads are capped at 5 MB).
+ */
+export function isUploadedPosterImage(imageUrl: string): boolean {
+  return imageUrl.startsWith("/api/images/");
+}

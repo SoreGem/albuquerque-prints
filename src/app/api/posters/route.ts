@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { listPosters } from "@/lib/storeDb";
 
 export async function GET() {
-  const posters = listPosters(true).map((poster) => ({
+  const posters = (await listPosters(true)).map((poster) => ({
     id: poster.id,
     title: poster.title,
     slug: poster.slug,

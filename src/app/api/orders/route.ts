@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createOrder, getPosterForOrder } from "@/lib/storeDb";
-import type { OrderItem } from "@/types";
+import { createRazorpayOrder, getRazorpayConfig } from "@/lib/razorpay";
+import type { OrderItem, RazorpayCheckoutSession } from "@/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "One or more cart items are invalid." }, { status: 400 });
     }
 
-    const poster = getPosterForOrder(item.posterId);
+    const poster = await getPosterForOrder(item.posterId);
     if (!poster) {
       return NextResponse.json({ error: "A poster in your cart is no longer available." }, { status: 400 });
     }
@@ -82,12 +83,63 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Order total is invalid." }, { status: 400 });
   }
 
+  if (subtotal <= 0) {
+    return NextResponse.json({ error: "Order total is invalid." }, { status: 400 });
+  }
+
   const trackingCode = `AP${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
-  const order = createOrder(
+  const razorpay = getRazorpayConfig();
+
+  if (!razorpay) {
+    // Online payments are not connected yet: record the order and collect payment manually.
+    const order = await createOrder({
+      trackingCode,
+      customer: cleanCustomer,
+      items: orderItems,
+      subtotal,
+      paymentMethod: "manual",
+      razorpayOrderId: null,
+    });
+    return NextResponse.json(
+      { tracking_code: order.tracking_code, status: order.status, payment: null },
+      { status: 201 },
+    );
+  }
+
+  let razorpayOrder;
+  try {
+    razorpayOrder = await createRazorpayOrder(razorpay, {
+      amountPaise: subtotal * 100,
+      receipt: trackingCode,
+      notes: { tracking_code: trackingCode },
+    });
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json(
+      { error: "Payment gateway is unavailable right now. Please try again shortly." },
+      { status: 502 },
+    );
+  }
+
+  const order = await createOrder({
     trackingCode,
-    cleanCustomer,
-    orderItems,
+    customer: cleanCustomer,
+    items: orderItems,
     subtotal,
+    paymentMethod: "razorpay",
+    razorpayOrderId: razorpayOrder.id,
+  });
+  const payment: RazorpayCheckoutSession = {
+    provider: "razorpay",
+    keyId: razorpay.keyId,
+    razorpayOrderId: razorpayOrder.id,
+    amount: razorpayOrder.amount,
+    currency: "INR",
+    trackingCode: order.tracking_code,
+    prefill: { name: cleanCustomer.name, email: cleanCustomer.email, contact: cleanCustomer.phone },
+  };
+  return NextResponse.json(
+    { tracking_code: order.tracking_code, status: order.status, payment },
+    { status: 201 },
   );
-  return NextResponse.json(order, { status: 201 });
 }

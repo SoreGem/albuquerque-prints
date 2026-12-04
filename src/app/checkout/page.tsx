@@ -1,19 +1,68 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, ShoppingBag } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, ShieldCheck, ShoppingBag } from "lucide-react";
 import { useCartStore } from "@/store";
 import { StoreNavigationMenu } from "@/components/layout";
+import { payWithRazorpay } from "@/lib/razorpayCheckout";
+import type { RazorpayCheckoutSession } from "@/types";
+
+type Outcome = "paid" | "manual" | "awaiting_payment";
 
 export default function CheckoutPage() {
   const { items, getSubtotal, clearCart } = useCartStore();
-  const [submitted, setSubmitted] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [trackingCode, setTrackingCode] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [onlinePayments, setOnlinePayments] = useState<boolean | null>(null);
 
   const subtotal = getSubtotal();
+
+  useEffect(() => {
+    fetch("/api/payments/config")
+      .then((response) => response.json())
+      .then((data: { onlinePayments?: boolean }) => setOnlinePayments(Boolean(data.onlinePayments)))
+      .catch(() => setOnlinePayments(false));
+  }, []);
+
+  async function collectPayment(session: RazorpayCheckoutSession) {
+    setSubmitError("");
+    setSubmitting(true);
+    try {
+      const result = await payWithRazorpay(session);
+      if (result.outcome === "paid") {
+        setOutcome("paid");
+      } else {
+        setOutcome("awaiting_payment");
+        if (result.outcome === "failed") setSubmitError(result.message);
+      }
+    } catch (error) {
+      setOutcome("awaiting_payment");
+      setSubmitError(error instanceof Error ? error.message : "Unable to open payment window.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function retryPayment() {
+    setSubmitError("");
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/payments/razorpay/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trackingCode }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to restart payment.");
+      await collectPayment(data.payment);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Unable to restart payment.");
+      setSubmitting(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,16 +95,51 @@ export default function CheckoutPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to place order.");
       setTrackingCode(data.tracking_code);
-      setSubmitted(true);
+      // The order is saved server-side, so the cart can be cleared before paying.
       clearCart();
+      if (data.payment) {
+        await collectPayment(data.payment as RazorpayCheckoutSession);
+      } else {
+        setOutcome("manual");
+        setSubmitting(false);
+      }
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Unable to place order.");
-    } finally {
       setSubmitting(false);
     }
   }
 
-  if (submitted) {
+  if (outcome === "awaiting_payment") {
+    return (
+      <main className="relative min-h-screen bg-neutral-950 text-neutral-100 grid place-items-center px-4">
+        <div className="absolute right-4 top-4">
+          <StoreNavigationMenu />
+        </div>
+        <div className="max-w-md text-center space-y-5 border border-yellow-400/40 bg-neutral-900 p-8">
+          <Clock className="w-12 h-12 text-yellow-400 mx-auto" />
+          <h1 className="text-2xl font-black uppercase">Payment pending</h1>
+          <p className="text-sm text-neutral-400">
+            Your order is saved but the payment was not completed. You can try again now.
+          </p>
+          <p className="font-mono font-bold text-yellow-400">{trackingCode}</p>
+          {submitError && <p className="text-xs text-red-400">{submitError}</p>}
+          <button
+            type="button"
+            onClick={retryPayment}
+            disabled={submitting}
+            className="w-full py-3 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-60 text-neutral-950 font-black text-xs uppercase"
+          >
+            {submitting ? "Opening payment..." : "Retry payment"}
+          </button>
+          <Link href={`/track/${trackingCode}`} className="inline-block text-xs text-emerald-400 underline">
+            View order status
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (outcome) {
     return (
       <main className="relative min-h-screen bg-neutral-950 text-neutral-100 grid place-items-center px-4">
         <div className="absolute right-4 top-4">
@@ -63,9 +147,13 @@ export default function CheckoutPage() {
         </div>
         <div className="max-w-md text-center space-y-5 border border-emerald-500/40 bg-neutral-900 p-8">
           <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
-          <h1 className="text-2xl font-black uppercase">Order received</h1>
+          <h1 className="text-2xl font-black uppercase">
+            {outcome === "paid" ? "Payment successful" : "Order received"}
+          </h1>
           <p className="text-sm text-neutral-400">
-            Your specimen batch has been placed for processing.
+            {outcome === "paid"
+              ? "Your payment is confirmed and your batch is queued for printing."
+              : "Your batch has been placed. We will contact you to confirm payment before printing."}
           </p>
           {trackingCode && (
             <div className="border border-neutral-700 bg-neutral-950 p-3">
@@ -138,10 +226,27 @@ export default function CheckoutPage() {
               <span className="text-neutral-400">Total</span>
               <span className="text-yellow-400 font-black text-xl">₹{subtotal}</span>
             </div>
+            {onlinePayments === false && (
+              <p className="border border-neutral-700 bg-neutral-950 p-3 text-xs text-neutral-400">
+                Online payment is not available yet. Place your order and we will contact you to confirm payment.
+              </p>
+            )}
+            {onlinePayments && (
+              <p className="flex items-start gap-2 text-xs text-neutral-400">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                Secure payment by Razorpay: UPI, cards, net banking and wallets.
+              </p>
+            )}
             {submitError && <p className="text-xs text-red-400">{submitError}</p>}
-            <button type="submit" disabled={submitting} className="w-full py-3 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-60 text-neutral-950 font-black text-xs uppercase">
-              {submitting ? "Placing order..." : "Place order"}
+            <button type="submit" disabled={submitting || onlinePayments === null} className="w-full py-3 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-60 text-neutral-950 font-black text-xs uppercase">
+              {submitting ? "Processing..." : onlinePayments ? `Pay ₹${subtotal}` : "Place order"}
             </button>
+            <p className="text-[10px] leading-relaxed text-neutral-500">
+              By placing this order you agree to our{" "}
+              <Link href="/policies/terms" className="underline hover:text-neutral-300">Terms</Link>,{" "}
+              <Link href="/policies/refunds" className="underline hover:text-neutral-300">Refund Policy</Link> and{" "}
+              <Link href="/policies/shipping" className="underline hover:text-neutral-300">Shipping Policy</Link>.
+            </p>
           </aside>
         </form>
       </div>
