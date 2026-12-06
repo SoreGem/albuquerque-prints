@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { POSTERS } from "@/data";
-import { getPosterImageUrl, isUploadedPosterImage } from "@/lib";
+import { getPosterImages } from "@/lib";
+import { PosterImage } from "@/components/product";
 import { Search, Sparkles } from "lucide-react";
 import type { Poster } from "@/data";
 import { StoreNavigationMenu } from "@/components/layout";
@@ -165,14 +165,29 @@ export default function Home() {
               >
                 {/* Poster Image Container */}
                 <div className="relative aspect-[3/4] overflow-hidden bg-neutral-950 border-b border-neutral-800">
-                  <Image
-                    src={getPosterImageUrl(poster.imageUrl)}
-                    unoptimized={isUploadedPosterImage(getPosterImageUrl(poster.imageUrl))}
+                  <PosterImage
+                    src={getPosterImages(poster)[0]}
                     alt={poster.title}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90 group-hover:opacity-100"
                   />
+                  {/* Second photo fades in on hover, like most marketplaces */}
+                  {getPosterImages(poster)[1] && (
+                    <PosterImage
+                      src={getPosterImages(poster)[1]}
+                      alt=""
+                      aria-hidden
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
+                      className="w-full h-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                    />
+                  )}
+                  {getPosterImages(poster).length > 1 && (
+                    <span className="absolute bottom-2 right-2 bg-neutral-950/85 px-1.5 py-0.5 font-mono text-[10px] text-neutral-300">
+                      {getPosterImages(poster).length} photos
+                    </span>
+                  )}
                   {/* Periodic Element Tag Top Left */}
                   <div className="absolute top-2 left-2 w-9 h-9 bg-neutral-950/90 border border-emerald-400/80 flex flex-col justify-between p-0.5 text-center font-mono shadow-lg">
                     <span className="text-[7px] text-emerald-300 leading-none text-left">

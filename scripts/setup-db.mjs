@@ -14,6 +14,14 @@ if (url.startsWith("file:")) await mkdir("data", { recursive: true });
 const db = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
 const schema = await readFile(new URL("./schema.sql", import.meta.url), "utf8");
 await db.executeMultiple(schema);
+
+// Migrations for databases created before a column existed.
+const posterColumns = (await db.execute("PRAGMA table_info(posters)")).rows.map((row) => row.name);
+if (!posterColumns.includes("images")) {
+  await db.execute("ALTER TABLE posters ADD COLUMN images TEXT NOT NULL DEFAULT '[]'");
+  console.log("Added posters.images column.");
+}
+await db.execute("UPDATE posters SET images = json_array(image_url) WHERE images = '[]'");
 console.log("Schema is up to date.");
 
 const { rows } = await db.execute("SELECT COUNT(*) AS count FROM posters");
@@ -23,12 +31,13 @@ if (Number(rows[0].count) === 0) {
     POSTERS.map((poster) => ({
       sql: `INSERT INTO posters (
         id, title, slug, category, element_symbol, atomic_number, chemical_code,
-        purity, base_price, description, image_url, variants, is_active, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        purity, base_price, description, image_url, images, variants, is_active, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
       args: [
         poster.id, poster.title, poster.slug, poster.category, poster.elementSymbol,
         poster.atomicNumber, poster.chemicalCode, poster.purity, poster.basePrice,
-        poster.description, poster.imageUrl, JSON.stringify(poster.variants), now, now,
+        poster.description, poster.imageUrl, JSON.stringify([poster.imageUrl]),
+        JSON.stringify(poster.variants), now, now,
       ],
     })),
     "write",

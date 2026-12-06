@@ -28,11 +28,18 @@ export function getVariantPrice(
   return poster.basePrice + sizePrices[size] + framePrices[frame];
 }
 
-/**
- * Images uploaded through the admin are served by /api/images from R2. The
- * Cloudflare image optimizer can only read static assets or remote URLs, so these
- * are rendered without optimization (uploads are capped at 5 MB).
- */
+/** Images uploaded through the admin are stored in R2 and served by /api/images. */
 export function isUploadedPosterImage(imageUrl: string): boolean {
   return imageUrl.startsWith("/api/images/");
+}
+
+/** All photos of a poster in display order; falls back to the single cover image. */
+export function getPosterImages(poster: Pick<Poster, "imageUrl" | "images">): string[] {
+  const images = poster.images?.filter(Boolean) ?? [];
+  return images.length > 0 ? images : [getPosterImageUrl(poster.imageUrl)];
+}
+
+/** next/image loader for uploaded photos: /api/images resizes them with Cloudflare Images. */
+export function uploadedImageLoader({ src, width, quality }: { src: string; width: number; quality?: number }) {
+  return `${src}?w=${width}&q=${quality ?? 80}`;
 }

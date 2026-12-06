@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useCartStore } from "@/store";
-import { getPosterImageUrl, isUploadedPosterImage } from "@/lib";
+import { PosterImage } from "@/components/product";
 import { StoreNavigationMenu } from "@/components/layout";
 import {
   Trash2,
@@ -76,9 +75,8 @@ export default function CartPage() {
                   className="bg-neutral-900 border border-neutral-800 p-5 flex flex-col sm:flex-row gap-5 items-start sm:items-center justify-between"
                 >
                   <div className="flex gap-4 items-center">
-                    <Image
-                      src={getPosterImageUrl(item.imageUrl)}
-                      unoptimized={isUploadedPosterImage(getPosterImageUrl(item.imageUrl))}
+                    <PosterImage
+                      src={item.imageUrl}
                       alt={item.title}
                       width={80}
                       height={104}

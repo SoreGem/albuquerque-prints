@@ -15,7 +15,10 @@ export interface Poster {
   purity: string;
   basePrice: number;
   description: string;
+  /** Cover image; always equal to images[0] when images is present. */
   imageUrl: string;
+  /** All photos in display order (cover first). */
+  images?: string[];
   variants: PosterVariant[];
 }
 

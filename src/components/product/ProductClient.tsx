@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import type { Poster } from "@/data";
 import { useCartStore } from "@/store";
-import { getPosterImageUrl, getVariantPrice, isUploadedPosterImage } from "@/lib";
+import { getPosterImages, getVariantPrice } from "@/lib";
+import ProductGallery from "./ProductGallery";
 import { StoreNavigationMenu } from "@/components/layout";
 import {
   ArrowLeft,
@@ -86,22 +86,14 @@ export default function ProductClient({ poster }: { poster: Poster }) {
       {/* Main Container */}
       <div className="max-w-6xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
-          {/* Left: Dynamic Poster Preview */}
-          <div className="space-y-4">
-            <div className="bg-neutral-900/60 p-6 sm:p-10 border border-neutral-800 flex items-center justify-center">
-              <div
-                className={`transition-all duration-300 max-w-sm w-full aspect-[3/4] relative ${frameBorderStyles[selectedFrame]}`}
-              >
-                <Image
-                  src={getPosterImageUrl(poster.imageUrl)}
-                  unoptimized={isUploadedPosterImage(getPosterImageUrl(poster.imageUrl))}
-                  alt={poster.title}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="w-full h-full object-cover"
-                />
-
-                <div className="absolute top-2 left-2 w-10 h-10 bg-neutral-950 border border-emerald-400 flex flex-col justify-between p-0.5 text-center font-mono shadow-md">
+          {/* Left: Dynamic Poster Preview (min-w-0 stops the swipe carousel widening the grid) */}
+          <div className="min-w-0 space-y-4">
+            <ProductGallery
+              images={getPosterImages(poster)}
+              title={poster.title}
+              coverFrameClassName={frameBorderStyles[selectedFrame]}
+              coverOverlay={
+                <div className="pointer-events-none absolute top-2 left-2 w-10 h-10 bg-neutral-950 border border-emerald-400 flex flex-col justify-between p-0.5 text-center font-mono shadow-md">
                   <span className="text-[7px] text-emerald-300 text-left">
                     {poster.atomicNumber}
                   </span>
@@ -112,8 +104,8 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                     {poster.purity}
                   </span>
                 </div>
-              </div>
-            </div>
+              }
+            />
 
             <p className="text-center font-mono text-xs text-yellow-400">
               ⚡ Selected: {selectedSize} Size with {selectedFrame}
@@ -121,7 +113,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
           </div>
 
           {/* Right: Selectors & Price */}
-          <div className="space-y-8">
+          <div className="min-w-0 space-y-8">
             <div>
               <div className="flex items-center gap-2 mb-2 font-mono text-xs">
                 <span className="px-2 py-0.5 bg-emerald-950 border border-emerald-500/40 text-emerald-400 font-bold uppercase">

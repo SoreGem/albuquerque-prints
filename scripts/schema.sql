@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS posters (
   base_price INTEGER NOT NULL CHECK (base_price >= 0),
   description TEXT NOT NULL,
   image_url TEXT NOT NULL,
+  -- JSON array of image URLs in display order; the first is the cover (= image_url)
+  images TEXT NOT NULL DEFAULT '[]',
   variants TEXT NOT NULL,
   is_active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,

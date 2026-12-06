@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useCartStore } from "@/store";
-import { getPosterImageUrl, isUploadedPosterImage } from "@/lib";
+import { PosterImage } from "@/components/product";
 import { X, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 
 export default function CartDrawer() {
@@ -68,9 +67,8 @@ export default function CartDrawer() {
                   key={item.id}
                   className="bg-neutral-900 border border-neutral-800 p-3.5 flex gap-3 items-center justify-between"
                 >
-                  <Image
-                    src={getPosterImageUrl(item.imageUrl)}
-                    unoptimized={isUploadedPosterImage(getPosterImageUrl(item.imageUrl))}
+                  <PosterImage
+                    src={item.imageUrl}
                     alt={item.title}
                     width={56}
                     height={72}

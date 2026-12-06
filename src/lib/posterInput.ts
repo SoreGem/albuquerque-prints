@@ -11,6 +11,17 @@ const frames = ["Unframed", "Matte Black", "Crystal Acrylic", "Hazmat Yellow"] a
 
 export type PosterInput = Omit<PosterRecord, "created_at" | "updated_at">;
 
+export const MAX_POSTER_IMAGES = 10;
+
+function isValidImageUrl(imageUrl: string) {
+  if (/^\/api\/images\/[a-f0-9-]{36}\.(jpg|png|webp|gif)$/i.test(imageUrl)) return true;
+  try {
+    return ["http:", "https:"].includes(new URL(imageUrl).protocol);
+  } catch {
+    return false;
+  }
+}
+
 export function parsePosterInput(value: unknown, id?: string): PosterInput | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const body = value as Record<string, unknown>;
@@ -22,27 +33,27 @@ export function parsePosterInput(value: unknown, id?: string): PosterInput | nul
     "chemicalCode",
     "purity",
     "description",
-    "imageUrl",
   ] as const;
   if (fields.some((field) => typeof body[field] !== "string" || !body[field].trim())) return null;
   if (!categories.includes(body.category as Poster["category"])) return null;
 
   const title = String(body.title).trim();
   const slug = String(body.slug).trim().toLowerCase();
-  const imageUrl = String(body.imageUrl).trim();
-  const imageIsLocal = /^\/api\/images\/[a-f0-9-]+\.(jpg|png|webp|gif)$/i.test(imageUrl);
-  let imageIsRemote = false;
-  try {
-    imageIsRemote = ["http:", "https:"].includes(new URL(imageUrl).protocol);
-  } catch {
-    imageIsRemote = false;
+  // Photos in display order; the first is the cover. Older clients send only imageUrl.
+  const rawImages = Array.isArray(body.images)
+    ? body.images
+    : typeof body.imageUrl === "string"
+      ? [body.imageUrl]
+      : [];
+  const images = [...new Set(rawImages.map((image) => String(image).trim()).filter(Boolean))];
+  if (images.length === 0 || images.length > MAX_POSTER_IMAGES || !images.every(isValidImageUrl)) {
+    return null;
   }
   const atomicNumber = Number(body.atomicNumber);
   const basePrice = Number(body.basePrice);
   if (
     title.length > 180 ||
     !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ||
-    (!imageIsLocal && !imageIsRemote) ||
     !Number.isInteger(atomicNumber) ||
     atomicNumber < 0 ||
     !Number.isSafeInteger(basePrice) ||
@@ -87,7 +98,8 @@ export function parsePosterInput(value: unknown, id?: string): PosterInput | nul
     purity: String(body.purity).trim(),
     base_price: basePrice,
     description: String(body.description).trim(),
-    image_url: imageUrl,
+    image_url: images[0],
+    images,
     variants,
     is_active: body.isActive !== false,
   };

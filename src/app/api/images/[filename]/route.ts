@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPosterImageBucket, posterImageKey } from "@/lib/imageStorage";
+import { getPosterImageBucket, posterImageKey, resizeImage } from "@/lib/imageStorage";
 
 const contentTypes: Record<string, string> = {
   jpg: "image/jpeg",
@@ -8,24 +8,54 @@ const contentTypes: Record<string, string> = {
   gif: "image/gif",
 };
 
+// Only these widths are produced, which keeps Cloudflare Images usage small and cacheable.
+// Keep in sync with the loader in src/lib/posters.ts.
+const ALLOWED_WIDTHS = [96, 256, 384, 640, 828, 1200, 1920];
+
+function cacheHeaders(contentType: string, etag: string) {
+  return {
+    "Content-Type": contentType,
+    "Cache-Control": "public, max-age=31536000, immutable",
+    ETag: etag,
+    Vary: "Accept",
+    "X-Content-Type-Options": "nosniff",
+  };
+}
+
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ filename: string }> },
 ) {
   const { filename } = await context.params;
   const match = /^([a-f0-9-]{36})\.(jpg|png|webp|gif)$/i.exec(filename);
   if (!match) return new NextResponse("Not found", { status: 404 });
+  const extension = match[2].toLowerCase();
 
   const bucket = await getPosterImageBucket();
-  const object = await bucket.get(posterImageKey(filename.toLowerCase()));
-  if (!object) return new NextResponse("Not found", { status: 404 });
+  const key = posterImageKey(filename.toLowerCase());
 
-  return new Response(object.body, {
-    headers: {
-      "Content-Type": contentTypes[match[2].toLowerCase()],
-      "Cache-Control": "public, max-age=31536000, immutable",
-      ETag: object.httpEtag,
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  const requestedWidth = Number(request.nextUrl.searchParams.get("w"));
+  const width = ALLOWED_WIDTHS.find((allowed) => allowed >= requestedWidth) ?? ALLOWED_WIDTHS.at(-1)!;
+  if (requestedWidth > 0 && extension !== "gif") {
+    const object = await bucket.get(key);
+    if (!object) return new NextResponse("Not found", { status: 404 });
+    const quality = Math.min(Math.max(Number(request.nextUrl.searchParams.get("q")) || 80, 40), 90);
+    const accept = request.headers.get("accept") ?? "";
+    const format = accept.includes("image/avif")
+      ? "image/avif"
+      : accept.includes("image/webp")
+        ? "image/webp"
+        : "image/jpeg";
+    const resized = await resizeImage(object.body, width, quality, format);
+    if (resized?.ok && resized.body) {
+      return new Response(resized.body, {
+        headers: cacheHeaders(format, `${object.httpEtag}-${width}-${quality}-${format}`),
+      });
+    }
+  }
+
+  // Original file (also the fallback when resizing is unavailable).
+  const object = await bucket.get(key);
+  if (!object) return new NextResponse("Not found", { status: 404 });
+  return new Response(object.body, { headers: cacheHeaders(contentTypes[extension], object.httpEtag) });
 }
