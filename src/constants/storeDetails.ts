@@ -1,7 +1,7 @@
 // Fill these in before applying for Razorpay activation: they appear in the footer
 // and on the Contact / policy pages that Razorpay reviews.
 export const STORE_DETAILS = {
-  brandName: "Albuquerque Prints",
+  brandName: "Wallfy Arts",
   legalName: "", // Registered business or proprietor name, e.g. "Albuquerque Prints (Prop. Your Name)"
   description:
     "Museum-grade themed posters printed on archival matte stock and shipped with care.",
