@@ -65,6 +65,12 @@ export async function POST(request: NextRequest) {
     const variant = poster.variants.find((candidate) => candidate.size === size && candidate.frame === frame);
     const sizeAddons = { A4: 0, A3: 200, A2: 500 };
     const frameAddons = { Unframed: 0, "Matte Black": 250, "Crystal Acrylic": 550, "Hazmat Yellow": 400 };
+    if (!variant && poster.variants.length > 0) {
+      return NextResponse.json(
+        { error: `${poster.title} is not available in ${size} / ${frame}.` },
+        { status: 400 },
+      );
+    }
     const unitPrice = variant?.price ?? poster.base_price + sizeAddons[size] + frameAddons[frame];
     orderItems.push({
       posterId: poster.id,

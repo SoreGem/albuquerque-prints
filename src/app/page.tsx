@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { POSTERS } from "@/data";
+import { POSTERS, POSTER_CATEGORIES } from "@/data";
 import { getPosterImages } from "@/lib";
 import { PosterImage } from "@/components/product";
 import { Search, Sparkles } from "lucide-react";
@@ -23,11 +23,10 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
+  // Only show categories that currently have posters.
   const categories = [
     "All",
-    "Albuquerque Noir",
-    "Chemical Blue",
-    "Desert Roadside",
+    ...POSTER_CATEGORIES.filter((category) => posters.some((poster) => poster.category === category)),
   ];
 
   // Filter posters based on search input and selected category tab
@@ -164,7 +163,7 @@ export default function Home() {
                 className="bg-neutral-900 border border-neutral-800 flex flex-col justify-between group hover:border-emerald-500/80 transition-all duration-300"
               >
                 {/* Poster Image Container */}
-                <div className="relative aspect-[3/4] overflow-hidden bg-neutral-950 border-b border-neutral-800">
+                <div className="relative aspect-square overflow-hidden bg-neutral-950 border-b border-neutral-800">
                   <PosterImage
                     src={getPosterImages(poster)[0]}
                     alt={poster.title}

@@ -53,7 +53,7 @@ export default function ProductGallery({ images, title, coverFrameClassName = ""
       {/* Desktop: thumbnail rail + main photo */}
       <div className="hidden gap-3 sm:flex">
         {count > 1 && (
-          <div className="flex max-h-[560px] w-16 shrink-0 flex-col gap-2 overflow-y-auto pr-0.5" role="tablist" aria-label="Product photos">
+          <div className="flex max-h-[520px] w-16 shrink-0 flex-col gap-2 overflow-y-auto pr-0.5" role="tablist" aria-label="Product photos">
             {images.map((image, index) => (
               <button
                 key={image}
@@ -64,7 +64,7 @@ export default function ProductGallery({ images, title, coverFrameClassName = ""
                 onMouseEnter={() => setActive(index)}
                 onFocus={() => setActive(index)}
                 onClick={() => setActive(index)}
-                className={`relative aspect-[3/4] w-full shrink-0 overflow-hidden border-2 bg-neutral-900 transition-colors ${
+                className={`relative aspect-square w-full shrink-0 overflow-hidden border-2 bg-neutral-900 transition-colors ${
                   index === active ? "border-yellow-400" : "border-neutral-800 hover:border-neutral-500"
                 }`}
               >
@@ -74,9 +74,9 @@ export default function ProductGallery({ images, title, coverFrameClassName = ""
           </div>
         )}
 
-        <div className="flex flex-1 items-center justify-center border border-neutral-800 bg-neutral-900/60 p-6 lg:p-10">
+        <div className="flex flex-1 items-center justify-center border border-neutral-800 bg-neutral-900/60 p-4 lg:p-6">
           <div
-            className={`relative aspect-[3/4] w-full max-w-sm cursor-zoom-in overflow-hidden transition-all duration-300 ${
+            className={`relative aspect-square w-full max-w-md cursor-zoom-in overflow-hidden transition-all duration-300 ${
               isCover ? coverFrameClassName : "border border-neutral-800"
             }`}
             onMouseMove={(event) => {
@@ -96,8 +96,8 @@ export default function ProductGallery({ images, title, coverFrameClassName = ""
                 alt={`${title}, photo ${active + 1} of ${count}`}
                 fill
                 priority={active === 0}
-                sizes="(max-width: 1024px) 60vw, 420px"
-                className="object-cover transition-transform duration-150 ease-out"
+                sizes="(max-width: 1024px) 60vw, 448px"
+                className="object-contain transition-transform duration-150 ease-out"
                 style={zoom ? { transform: "scale(2.2)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
               />
             </div>
@@ -121,17 +121,17 @@ export default function ProductGallery({ images, title, coverFrameClassName = ""
               key={image}
               type="button"
               onClick={() => setViewerOpen(true)}
-              className="w-full shrink-0 snap-center p-6"
+              className="w-full shrink-0 snap-center p-3"
               aria-label={`Enlarge photo ${index + 1} of ${count}`}
             >
-              <div className={`relative mx-auto aspect-[3/4] w-full max-w-xs ${index === 0 ? coverFrameClassName : ""}`}>
+              <div className={`relative mx-auto aspect-square w-full ${index === 0 ? coverFrameClassName : ""}`}>
                 <PosterImage
                   src={image}
                   alt={`${title}, photo ${index + 1} of ${count}`}
                   fill
                   priority={index === 0}
                   sizes="90vw"
-                  className="object-cover"
+                  className="object-contain"
                 />
                 {index === 0 && coverOverlay}
               </div>
@@ -240,7 +240,7 @@ function PhotoViewer({
               type="button"
               onClick={() => onSelect(index)}
               aria-label={`Show photo ${index + 1}`}
-              className={`relative aspect-[3/4] w-12 shrink-0 overflow-hidden border-2 ${index === active ? "border-yellow-400" : "border-neutral-800 opacity-60 hover:opacity-100"}`}
+              className={`relative aspect-square w-12 shrink-0 overflow-hidden border-2 ${index === active ? "border-yellow-400" : "border-neutral-800 opacity-60 hover:opacity-100"}`}
             >
               <PosterImage src={image} alt="" fill sizes="48px" className="object-cover" />
             </button>

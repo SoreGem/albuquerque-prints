@@ -4,11 +4,25 @@ export interface PosterVariant {
   price: number;
 }
 
+/** Catalog categories, in the order shown on the home page filter. */
+export const POSTER_CATEGORIES = [
+  "Gaming",
+  "Anime",
+  "Motorsport",
+  "Music",
+  "Cars",
+  "Albuquerque Noir",
+  "Chemical Blue",
+  "Desert Roadside",
+] as const;
+
+export type PosterCategory = (typeof POSTER_CATEGORIES)[number];
+
 export interface Poster {
   id: string;
   title: string;
   slug: string;
-  category: "Albuquerque Noir" | "Chemical Blue" | "Desert Roadside";
+  category: PosterCategory;
   elementSymbol: string; // e.g., "He", "Ne", "Cr"
   atomicNumber: number;
   chemicalCode: string;

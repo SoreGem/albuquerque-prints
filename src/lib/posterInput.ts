@@ -1,11 +1,7 @@
-import type { Poster, PosterVariant } from "@/data";
+import { POSTER_CATEGORIES, type Poster, type PosterVariant } from "@/data";
 import type { PosterRecord } from "@/lib/storeDb";
 
-const categories: Poster["category"][] = [
-  "Albuquerque Noir",
-  "Chemical Blue",
-  "Desert Roadside",
-];
+const categories: readonly Poster["category"][] = POSTER_CATEGORIES;
 const sizes = ["A4", "A3", "A2"] as const;
 const frames = ["Unframed", "Matte Black", "Crystal Acrylic", "Hazmat Yellow"] as const;
 

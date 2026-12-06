@@ -1,2 +1,2 @@
-export { POSTERS } from "./posters";
-export type { Poster, PosterVariant } from "./posters";
+export { POSTERS, POSTER_CATEGORIES } from "./posters";
+export type { Poster, PosterCategory, PosterVariant } from "./posters";

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { Poster } from "@/data";
+import type { PosterFrame, PosterSize } from "@/types";
 import { useCartStore } from "@/store";
 import { getPosterImages, getVariantPrice } from "@/lib";
 import ProductGallery from "./ProductGallery";
@@ -15,11 +16,44 @@ import {
   ShoppingBag,
 } from "lucide-react";
 
+const SIZE_OPTIONS: { id: PosterSize; label: string; dims: string }[] = [
+  { id: "A4", label: "A4", dims: "21.0 x 29.7 cm" },
+  { id: "A3", label: "A3", dims: "29.7 x 42.0 cm" },
+  { id: "A2", label: "A2", dims: "42.0 x 59.4 cm" },
+];
+
+const FRAME_OPTIONS: { id: PosterFrame; label: string; sub: string }[] = [
+  { id: "Unframed", label: "Unframed Print", sub: "Rolled in protective tube" },
+  { id: "Matte Black", label: "Matte Black Frame", sub: "Clean museum finish" },
+  { id: "Crystal Acrylic", label: "Crystal Acrylic Frame", sub: "Optically clear float glass" },
+  { id: "Hazmat Yellow", label: "Hazmat Yellow Frame", sub: "Industrial powder coat" },
+];
+
 export default function ProductClient({ poster }: { poster: Poster }) {
-  const [selectedSize, setSelectedSize] = useState<"A4" | "A3" | "A2">("A4");
-  const [selectedFrame, setSelectedFrame] = useState<
-    "Unframed" | "Matte Black" | "Crystal Acrylic" | "Hazmat Yellow"
-  >("Unframed");
+  // Only the size/frame combinations this poster is sold in (its variants) are offered.
+  const availableSizes = SIZE_OPTIONS.filter((size) =>
+    poster.variants.some((variant) => variant.size === size.id),
+  );
+  const [selectedSize, setSelectedSize] = useState<PosterSize>(
+    availableSizes[0]?.id ?? "A4",
+  );
+  const framesForSize = (size: PosterSize) =>
+    FRAME_OPTIONS.filter((frame) =>
+      poster.variants.some((variant) => variant.size === size && variant.frame === frame.id),
+    );
+  const [selectedFrame, setSelectedFrame] = useState<PosterFrame>(
+    framesForSize(availableSizes[0]?.id ?? "A4")[0]?.id ?? "Unframed",
+  );
+  const availableFrames = framesForSize(selectedSize);
+  const lowestPrice = (size: PosterSize) =>
+    Math.min(...poster.variants.filter((variant) => variant.size === size).map((variant) => variant.price));
+
+  function chooseSize(size: PosterSize) {
+    setSelectedSize(size);
+    if (!framesForSize(size).some((frame) => frame.id === selectedFrame)) {
+      setSelectedFrame(framesForSize(size)[0]?.id ?? "Unframed");
+    }
+  }
   const [quantity, setQuantity] = useState(1);
   const [addedNotice, setAddedNotice] = useState(false);
 
@@ -141,32 +175,13 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                 </span>
               </label>
               <div className="grid grid-cols-3 gap-3">
-                {[
-                  {
-                    id: "A4" as const,
-                    label: "A4",
-                    dims: "21.0 x 29.7 cm",
-                    extra: "+₹0",
-                  },
-                  {
-                    id: "A3" as const,
-                    label: "A3",
-                    dims: "29.7 x 42.0 cm",
-                    extra: "+₹200",
-                  },
-                  {
-                    id: "A2" as const,
-                    label: "A2",
-                    dims: "42.0 x 59.4 cm",
-                    extra: "+₹500",
-                  },
-                ].map((s) => {
+                {availableSizes.map((s) => {
                   const isSelected = selectedSize === s.id;
                   return (
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => setSelectedSize(s.id)}
+                      onClick={() => chooseSize(s.id)}
                       className={`p-3 text-left border-2 transition-all cursor-pointer ${
                         isSelected
                           ? "bg-yellow-400 text-neutral-950 border-yellow-400 font-bold shadow-lg"
@@ -184,7 +199,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                       <div
                         className={`text-[11px] font-mono mt-1 font-bold ${isSelected ? "text-neutral-950" : "text-emerald-400"}`}
                       >
-                        {s.extra}
+                        from ₹{lowestPrice(s.id)}
                       </div>
                     </button>
                   );
@@ -201,32 +216,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                 </span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  {
-                    id: "Unframed" as const,
-                    label: "Unframed Print",
-                    sub: "Rolled in protective tube",
-                    extra: "+₹0",
-                  },
-                  {
-                    id: "Matte Black" as const,
-                    label: "Matte Black Frame",
-                    sub: "Clean museum finish",
-                    extra: "+₹250",
-                  },
-                  {
-                    id: "Crystal Acrylic" as const,
-                    label: "Crystal Acrylic Frame",
-                    sub: "Optically clear float glass",
-                    extra: "+₹550",
-                  },
-                  {
-                    id: "Hazmat Yellow" as const,
-                    label: "Hazmat Yellow Frame",
-                    sub: "Industrial powder coat",
-                    extra: "+₹400",
-                  },
-                ].map((f) => {
+                {availableFrames.map((f) => {
                   const isSelected = selectedFrame === f.id;
                   return (
                     <button
@@ -251,7 +241,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                       <div
                         className={`text-xs font-mono font-bold mt-1.5 ${isSelected ? "text-yellow-300" : "text-yellow-400"}`}
                       >
-                        {f.extra}
+                        ₹{getVariantPrice(poster, selectedSize, f.id)}
                       </div>
                     </button>
                   );
@@ -269,7 +259,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                   <div className="text-3xl font-black font-mono text-white">
                     ₹{totalPrice}
                     <span className="text-xs text-neutral-400 font-normal ml-2 font-sans">
-                      (₹{unitPrice} per poster)
+                      (₹{unitPrice} each)
                     </span>
                   </div>
                 </div>

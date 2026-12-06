@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import PhotoManager from "@/components/admin/PhotoManager";
+import { POSTER_CATEGORIES } from "@/data";
 
 interface AdminPoster {
   id: string;
@@ -24,7 +25,7 @@ interface AdminPoster {
 const emptyPoster = {
   title: "",
   slug: "",
-  category: "Albuquerque Noir",
+  category: "Gaming",
   elementSymbol: "",
   atomicNumber: 0,
   chemicalCode: "",
@@ -235,9 +236,9 @@ export default function AdminPostersPage() {
           <label className="text-[10px] font-mono uppercase text-neutral-500">
             Category
             <select value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))} className="mt-1 w-full border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white">
-              <option>Albuquerque Noir</option>
-              <option>Chemical Blue</option>
-              <option>Desert Roadside</option>
+              {POSTER_CATEGORIES.map((category) => (
+                <option key={category}>{category}</option>
+              ))}
             </select>
           </label>
           <div className="md:col-span-2">
