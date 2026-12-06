@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCartStore } from "@/store";
+import { formatCover } from "@/lib";
 import { PosterImage } from "@/components/product";
 import { X, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 
@@ -80,7 +81,7 @@ export default function CartDrawer() {
                       {item.title}
                     </h4>
                     <div className="text-[11px] font-mono text-emerald-400 mt-0.5">
-                      {item.size} • {item.frame}
+                      {item.size} • {formatCover(item.frame)}
                     </div>
                     <div className="text-xs font-mono text-yellow-400 font-bold mt-1">
                       ₹{item.unitPrice}

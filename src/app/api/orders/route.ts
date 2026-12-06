@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createOrder, getPosterForOrder } from "@/lib/storeDb";
 import { createRazorpayOrder, getRazorpayConfig } from "@/lib/razorpay";
-import type { OrderItem, RazorpayCheckoutSession } from "@/types";
+import { GLASS_COVER_ADDON, POSTER_COVERS } from "@/data";
+import type { OrderItem, PosterFrame, RazorpayCheckoutSession } from "@/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
       typeof item.size !== "string" ||
       !["A4", "A3", "A2"].includes(item.size) ||
       typeof item.frame !== "string" ||
-      !["Unframed", "Matte Black", "Crystal Acrylic", "Hazmat Yellow"].includes(item.frame) ||
+      !(POSTER_COVERS as readonly string[]).includes(item.frame) ||
       typeof item.quantity !== "number" ||
       !Number.isInteger(item.quantity) ||
       item.quantity < 1 ||
@@ -61,17 +62,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "A poster in your cart is no longer available." }, { status: 400 });
     }
     const size = item.size as OrderItem["size"];
-    const frame = item.frame as OrderItem["frame"];
+    const frame = item.frame as PosterFrame;
     const variant = poster.variants.find((candidate) => candidate.size === size && candidate.frame === frame);
     const sizeAddons = { A4: 0, A3: 200, A2: 500 };
-    const frameAddons = { Unframed: 0, "Matte Black": 250, "Crystal Acrylic": 550, "Hazmat Yellow": 400 };
     if (!variant && poster.variants.length > 0) {
       return NextResponse.json(
-        { error: `${poster.title} is not available in ${size} / ${frame}.` },
+        { error: `${poster.title} is not available in ${size} with a ${frame.toLowerCase()} cover.` },
         { status: 400 },
       );
     }
-    const unitPrice = variant?.price ?? poster.base_price + sizeAddons[size] + frameAddons[frame];
+    const unitPrice =
+      variant?.price ?? poster.base_price + sizeAddons[size] + (frame === "Glass" ? GLASS_COVER_ADDON : 0);
     orderItems.push({
       posterId: poster.id,
       title: poster.title,

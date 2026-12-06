@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { POSTER_COVERS } from "@/data";
 import type { CartItem } from "@/types";
 export type { CartItem } from "@/types";
 
@@ -91,6 +92,7 @@ export const useCartStore = create<CartStore>()(
                 (item) =>
                   item &&
                   typeof item.id === "string" &&
+                  (POSTER_COVERS as readonly string[]).includes(item.frame) &&
                   Number.isFinite(item.unitPrice) &&
                   item.unitPrice >= 0 &&
                   Number.isFinite(item.quantity),

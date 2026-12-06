@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCartStore } from "@/store";
+import { formatCover } from "@/lib";
 import { PosterImage } from "@/components/product";
 import { StoreNavigationMenu } from "@/components/layout";
 import {
@@ -44,7 +45,7 @@ export default function CartPage() {
           Your Chemical <span className="text-yellow-400">Specimen Batch</span>
         </h1>
         <p className="text-xs font-mono text-neutral-400 mb-8">
-          Review your selected dimensions, frames, and packaging before final
+          Review your selected sizes, covers, and packaging before final
           synthesis.
         </p>
 
@@ -90,7 +91,7 @@ export default function CartPage() {
                         {item.title}
                       </h3>
                       <div className="text-xs font-mono text-emerald-400 mt-1">
-                        Size: {item.size} • Frame: {item.frame}
+                        Size: {item.size} • {formatCover(item.frame)}
                       </div>
                       <div className="text-sm font-mono text-white font-bold mt-2">
                         ₹{item.unitPrice} each
@@ -188,7 +189,7 @@ export default function CartPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Truck className="w-4 h-4 text-yellow-400" />
-                  <span>Heavyweight Tube with Seal of Purity</span>
+                  <span>Padded Box with Seal of Purity</span>
                 </div>
               </div>
             </div>

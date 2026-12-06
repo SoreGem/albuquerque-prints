@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import PhotoManager from "@/components/admin/PhotoManager";
-import { POSTER_CATEGORIES } from "@/data";
+import { GLASS_COVER_ADDON, POSTER_CATEGORIES } from "@/data";
 
 interface AdminPoster {
   id: string;
@@ -121,9 +121,12 @@ export default function AdminPostersPage() {
       variants = form.variants.trim()
         ? JSON.parse(form.variants)
         : [
-            { size: "A4", frame: "Unframed", price: form.basePrice },
-            { size: "A3", frame: "Unframed", price: form.basePrice + 200 },
-            { size: "A2", frame: "Unframed", price: form.basePrice + 500 },
+            { size: "A4", frame: "Fiber", price: form.basePrice },
+            { size: "A4", frame: "Glass", price: form.basePrice + GLASS_COVER_ADDON },
+            { size: "A3", frame: "Fiber", price: form.basePrice + 200 },
+            { size: "A3", frame: "Glass", price: form.basePrice + 200 + GLASS_COVER_ADDON },
+            { size: "A2", frame: "Fiber", price: form.basePrice + 500 },
+            { size: "A2", frame: "Glass", price: form.basePrice + 500 + GLASS_COVER_ADDON },
           ];
     } catch {
       setError("Variants must be valid JSON.");
@@ -253,8 +256,8 @@ export default function AdminPostersPage() {
             <textarea value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} required rows={3} className="mt-1 w-full border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm normal-case text-white" />
           </label>
           <label className="md:col-span-2 text-[10px] font-mono uppercase text-neutral-500">
-            Variants JSON <span className="normal-case text-neutral-600">(optional; defaults to A4/A3/A2 unframed)</span>
-            <textarea value={form.variants} onChange={(event) => setForm((current) => ({ ...current, variants: event.target.value }))} rows={4} placeholder='[{"size":"A4","frame":"Unframed","price":499}]' className="mt-1 w-full border border-neutral-700 bg-neutral-950 px-3 py-2.5 font-mono text-xs text-white" />
+            Variants JSON <span className="normal-case text-neutral-600">(optional; defaults to A4/A3/A2, each with Fiber and Glass cover. Use frame: Fiber or Glass)</span>
+            <textarea value={form.variants} onChange={(event) => setForm((current) => ({ ...current, variants: event.target.value }))} rows={4} placeholder='[{"size":"A4","frame":"Fiber","price":749},{"size":"A4","frame":"Glass","price":899}]' className="mt-1 w-full border border-neutral-700 bg-neutral-950 px-3 py-2.5 font-mono text-xs text-white" />
           </label>
           {error && <p className="md:col-span-2 text-xs text-red-400">{error}</p>}
           <button disabled={saving || uploading} className="md:col-span-2 bg-yellow-400 py-3 text-xs font-black uppercase text-neutral-950 disabled:opacity-60">

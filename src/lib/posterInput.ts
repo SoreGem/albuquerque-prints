@@ -1,9 +1,9 @@
-import { POSTER_CATEGORIES, type Poster, type PosterVariant } from "@/data";
+import { POSTER_CATEGORIES, POSTER_COVERS, type Poster, type PosterVariant } from "@/data";
 import type { PosterRecord } from "@/lib/storeDb";
 
 const categories: readonly Poster["category"][] = POSTER_CATEGORIES;
 const sizes = ["A4", "A3", "A2"] as const;
-const frames = ["Unframed", "Matte Black", "Crystal Acrylic", "Hazmat Yellow"] as const;
+const frames: readonly string[] = POSTER_COVERS;
 
 export type PosterInput = Omit<PosterRecord, "created_at" | "updated_at">;
 
@@ -66,7 +66,8 @@ export function parsePosterInput(value: unknown, id?: string): PosterInput | nul
     const variant = candidate as Record<string, unknown>;
     if (
       !sizes.includes(variant.size as (typeof sizes)[number]) ||
-      !frames.includes(variant.frame as (typeof frames)[number]) ||
+      typeof variant.frame !== "string" ||
+      !frames.includes(variant.frame) ||
       typeof variant.price !== "number" ||
       !Number.isSafeInteger(variant.price) ||
       Number(variant.price) < 0

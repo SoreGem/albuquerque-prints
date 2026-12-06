@@ -1,4 +1,5 @@
 export {
+  formatCover,
   getPosterImages,
   getVariantPrice,
   isUploadedPosterImage,

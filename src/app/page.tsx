@@ -107,7 +107,7 @@ export default function Home() {
         </h1>
         <p className="text-neutral-400 max-w-xl mx-auto text-sm md:text-base">
           Heavyweight matte prints inspired by the New Mexico desert and the
-          laboratory. Hand-framed and shipped in tamper-proof tubes.
+          laboratory. Hand-framed with a glass or fiber front and shipped in padded boxes.
         </p>
 
         {/* 3. Search and Category Filter Controls */}
@@ -185,7 +185,7 @@ export default function Home() {
             {filteredPosters.map((poster) => (
               <article
                 key={poster.id}
-                className="bg-neutral-900 border border-neutral-800 flex flex-col justify-between group hover:border-emerald-500/80 transition-all duration-300"
+                className="relative bg-neutral-900 border border-neutral-800 flex flex-col justify-between group hover:border-emerald-500/80 transition-all duration-300"
               >
                 {/* Poster Image Container */}
                 <div className="relative aspect-square overflow-hidden bg-neutral-950 border-b border-neutral-800">
@@ -257,9 +257,11 @@ export default function Home() {
                       </span>
                     </div>
 
+                    {/* The button's link is stretched over the whole card, so clicking anywhere on the tile opens the poster. */}
                     <Link
                       href={`/posters/${poster.slug}`}
-                      className="px-3.5 py-2 bg-yellow-400 hover:bg-yellow-300 text-neutral-950 font-bold text-xs uppercase tracking-wider transition-colors inline-block text-center"
+                      aria-label={`Configure ${poster.title}`}
+                      className="px-3.5 py-2 bg-yellow-400 hover:bg-yellow-300 group-hover:bg-yellow-300 text-neutral-950 font-bold text-xs uppercase tracking-wider transition-colors inline-block text-center after:absolute after:inset-0 after:content-['']"
                     >
                       Configure Specs →
                     </Link>

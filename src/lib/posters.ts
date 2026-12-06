@@ -1,4 +1,4 @@
-import type { Poster } from "@/data";
+import { GLASS_COVER_ADDON, type Poster } from "@/data";
 import type { PosterFrame, PosterSize } from "@/types";
 
 export function getVariantPrice(
@@ -12,13 +12,12 @@ export function getVariantPrice(
   if (variant) return variant.price;
 
   const sizePrices: Record<PosterSize, number> = { A4: 0, A3: 200, A2: 500 };
-  const framePrices: Record<PosterFrame, number> = {
-    Unframed: 0,
-    "Matte Black": 250,
-    "Crystal Acrylic": 550,
-    "Hazmat Yellow": 400,
-  };
-  return poster.basePrice + sizePrices[size] + framePrices[frame];
+  return poster.basePrice + sizePrices[size] + (frame === "Glass" ? GLASS_COVER_ADDON : 0);
+}
+
+/** Label for a cart/order line's cover, e.g. "Glass cover". Old orders show their frame name. */
+export function formatCover(frame: string): string {
+  return frame === "Glass" || frame === "Fiber" ? `${frame} cover` : frame;
 }
 
 /** Images uploaded through the admin are stored in R2 and served by /api/images. */

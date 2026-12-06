@@ -26,7 +26,8 @@ export interface OrderItem {
   imageUrl: string;
   chemicalCode: string;
   size: "A4" | "A3" | "A2";
-  frame: "Unframed" | "Matte Black" | "Crystal Acrylic" | "Hazmat Yellow";
+  /** Front cover ("Glass" | "Fiber"). Orders placed before covers existed hold a frame name. */
+  frame: string;
   unitPrice: number;
   quantity: number;
 }

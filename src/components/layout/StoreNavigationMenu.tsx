@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Home, Menu, PackageSearch, ShoppingBag, X } from "lucide-react";
 
 const navigationLinks = [
@@ -12,6 +13,11 @@ const navigationLinks = [
 
 export default function StoreNavigationMenu() {
   const [isOpen, setIsOpen] = useState(false);
+  const pathname = usePathname();
+  // Hide the link to the page the visitor is already on (e.g. no "Cart" on the cart page).
+  const links = navigationLinks.filter(({ href }) =>
+    href === "/" ? pathname !== "/" : pathname !== href && !pathname.startsWith(`${href}/`),
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,7 +84,7 @@ export default function StoreNavigationMenu() {
             </div>
 
             <nav className="space-y-2 p-4" aria-label="Store">
-              {navigationLinks.map(({ href, label, description, Icon }) => (
+              {links.map(({ href, label, description, Icon }) => (
                 <Link
                   key={href}
                   href={href}

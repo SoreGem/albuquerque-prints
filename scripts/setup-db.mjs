@@ -2,7 +2,7 @@
 // Usage: npm run db:setup   (reads TURSO_DATABASE_URL / TURSO_AUTH_TOKEN from .env.local or the shell)
 import { readFile, mkdir } from "node:fs/promises";
 import { createClient } from "@libsql/client";
-import { POSTERS } from "../src/data/posters.ts";
+import { GLASS_COVER_ADDON, POSTERS, POSTER_COVERS as COVERS } from "../src/data/posters.ts";
 
 const url = process.env.TURSO_DATABASE_URL;
 if (!url) {
@@ -22,6 +22,39 @@ if (!posterColumns.includes("images")) {
   console.log("Added posters.images column.");
 }
 await db.execute("UPDATE posters SET images = json_array(image_url) WHERE images = '[]'");
+
+// Frame styles (Unframed / Matte Black / ...) were replaced by a front-cover choice
+// (Fiber / Glass). Per size, Fiber takes the old framed price (or unframed + 250)
+// and Glass costs GLASS_COVER_ADDON more; base_price becomes the cheapest variant.
+const sizeOrder = ["A4", "A3", "A2"];
+const posterVariants = await db.execute("SELECT id, variants FROM posters");
+for (const row of posterVariants.rows) {
+  const variants = JSON.parse(String(row.variants));
+  if (variants.every((variant) => COVERS.includes(variant.frame))) continue;
+  const fiberPrice = new Map();
+  for (const variant of variants) {
+    if (variant.frame !== "Unframed" && !fiberPrice.has(variant.size)) fiberPrice.set(variant.size, variant.price);
+  }
+  for (const variant of variants) {
+    if (!fiberPrice.has(variant.size)) fiberPrice.set(variant.size, variant.price + 250);
+  }
+  const converted = sizeOrder
+    .filter((size) => fiberPrice.has(size))
+    .flatMap((size) => [
+      { size, frame: "Fiber", price: fiberPrice.get(size) },
+      { size, frame: "Glass", price: fiberPrice.get(size) + GLASS_COVER_ADDON },
+    ]);
+  await db.execute({
+    sql: "UPDATE posters SET variants = ?, base_price = ?, updated_at = ? WHERE id = ?",
+    args: [
+      JSON.stringify(converted),
+      Math.min(...converted.map((variant) => variant.price)),
+      new Date().toISOString(),
+      row.id,
+    ],
+  });
+  console.log(`Converted poster ${row.id} to glass/fiber covers.`);
+}
 console.log("Schema is up to date.");
 
 const { rows } = await db.execute("SELECT COUNT(*) AS count FROM posters");
