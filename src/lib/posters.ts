@@ -1,13 +1,6 @@
 import type { Poster } from "@/data";
 import type { PosterFrame, PosterSize } from "@/types";
 
-export const FALLBACK_POSTER_IMAGE =
-  "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1000&q=80";
-
-export function getPosterImageUrl(imageUrl: string | undefined): string {
-  return imageUrl?.trim() ? imageUrl : FALLBACK_POSTER_IMAGE;
-}
-
 export function getVariantPrice(
   poster: Poster,
   size: PosterSize,
@@ -33,10 +26,14 @@ export function isUploadedPosterImage(imageUrl: string): boolean {
   return imageUrl.startsWith("/api/images/");
 }
 
-/** All photos of a poster in display order; falls back to the single cover image. */
+/**
+ * All photos of a poster in display order; falls back to the single cover image.
+ * Always returns at least one entry ("" when there is no photo, which PosterImage
+ * renders as a "no photo" tile).
+ */
 export function getPosterImages(poster: Pick<Poster, "imageUrl" | "images">): string[] {
   const images = poster.images?.filter(Boolean) ?? [];
-  return images.length > 0 ? images : [getPosterImageUrl(poster.imageUrl)];
+  return images.length > 0 ? images : [poster.imageUrl?.trim() ?? ""];
 }
 
 /** next/image loader for uploaded photos: /api/images resizes them with Cloudflare Images. */
