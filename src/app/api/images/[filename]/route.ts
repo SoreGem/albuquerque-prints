@@ -22,6 +22,23 @@ function cacheHeaders(contentType: string, etag: string) {
   };
 }
 
+/**
+ * Local runs (`next dev` / `next start`) use an empty, emulated R2 bucket. If
+ * IMAGE_FALLBACK_ORIGIN is set (e.g. the live site URL), images missing locally
+ * are redirected there instead of returning 404.
+ */
+function fallbackRedirect(request: NextRequest) {
+  const origin = process.env.IMAGE_FALLBACK_ORIGIN?.trim();
+  if (!origin) return null;
+  try {
+    const target = new URL(request.nextUrl.pathname + request.nextUrl.search, origin);
+    if (target.host === request.nextUrl.host) return null; // never redirect to ourselves
+    return NextResponse.redirect(target, 307);
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ filename: string }> },
@@ -38,7 +55,7 @@ export async function GET(
   const width = ALLOWED_WIDTHS.find((allowed) => allowed >= requestedWidth) ?? ALLOWED_WIDTHS.at(-1)!;
   if (requestedWidth > 0 && extension !== "gif") {
     const object = await bucket.get(key);
-    if (!object) return new NextResponse("Not found", { status: 404 });
+    if (!object) return fallbackRedirect(request) ?? new NextResponse("Not found", { status: 404 });
     const quality = Math.min(Math.max(Number(request.nextUrl.searchParams.get("q")) || 80, 40), 90);
     const accept = request.headers.get("accept") ?? "";
     const format = accept.includes("image/avif")
@@ -56,6 +73,6 @@ export async function GET(
 
   // Original file (also the fallback when resizing is unavailable).
   const object = await bucket.get(key);
-  if (!object) return new NextResponse("Not found", { status: 404 });
+  if (!object) return fallbackRedirect(request) ?? new NextResponse("Not found", { status: 404 });
   return new Response(object.body, { headers: cacheHeaders(contentTypes[extension], object.httpEtag) });
 }
