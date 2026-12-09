@@ -1,7 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createOrder, getPosterForOrder } from "@/lib/storeDb";
 import { createRazorpayOrder, getRazorpayConfig } from "@/lib/razorpay";
+import { getSiteUrl } from "@/lib/email";
+import { sendOrderConfirmation } from "@/lib/orderEmails";
 import type { OrderItem, RazorpayCheckoutSession } from "@/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -100,6 +102,9 @@ export async function POST(request: NextRequest) {
       paymentMethod: "manual",
       razorpayOrderId: null,
     });
+    // Razorpay orders are emailed once payment is confirmed (verify route / webhook).
+    const siteUrl = getSiteUrl(request);
+    after(() => sendOrderConfirmation(order, siteUrl));
     return NextResponse.json(
       { tracking_code: order.tracking_code, status: order.status, payment: null },
       { status: 201 },

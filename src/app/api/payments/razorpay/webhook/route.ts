@@ -1,6 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getRazorpayConfig, verifyWebhookSignature } from "@/lib/razorpay";
 import { markOrderPaid, markPaymentFailed } from "@/lib/storeDb";
+import { getSiteUrl } from "@/lib/email";
+import { sendOrderConfirmation } from "@/lib/orderEmails";
 
 interface RazorpayWebhookEvent {
   event?: string;
@@ -31,7 +33,12 @@ export async function POST(request: NextRequest) {
   const orderId = event.payload?.order?.entity?.id ?? payment?.order_id;
 
   if ((event.event === "payment.captured" || event.event === "order.paid") && orderId && payment?.id) {
-    await markOrderPaid(orderId, payment.id);
+    const order = await markOrderPaid(orderId, payment.id);
+    if (order?.payment_status === "paid") {
+      // Covers customers who closed the browser before /verify ran; sent at most once.
+      const siteUrl = getSiteUrl(request);
+      after(() => sendOrderConfirmation(order, siteUrl));
+    }
   } else if (event.event === "payment.failed" && orderId) {
     await markPaymentFailed(orderId);
   }

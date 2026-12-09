@@ -1,6 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getRazorpayConfig, verifyPaymentSignature } from "@/lib/razorpay";
 import { markOrderPaid } from "@/lib/storeDb";
+import { getSiteUrl } from "@/lib/email";
+import { sendOrderConfirmation } from "@/lib/orderEmails";
 
 /** Called by the checkout page after Razorpay Checkout reports a successful payment. */
 export async function POST(request: NextRequest) {
@@ -21,5 +23,9 @@ export async function POST(request: NextRequest) {
   }
   const order = await markOrderPaid(orderId, paymentId);
   if (!order) return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  if (order.payment_status === "paid") {
+    const siteUrl = getSiteUrl(request);
+    after(() => sendOrderConfirmation(order, siteUrl));
+  }
   return NextResponse.json({ tracking_code: order.tracking_code, payment_status: order.payment_status });
 }

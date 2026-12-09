@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import Link from "next/link";
+import { AdminNav } from "@/components/admin";
 
 interface AdminPoster {
   id: string;
@@ -136,11 +136,7 @@ export default function AdminPostersPage() {
             <p className="font-mono text-xs uppercase text-emerald-400">Admin console</p>
             <h1 className="mt-1 text-3xl font-black uppercase">Posters</h1>
           </div>
-          <nav className="flex gap-2 text-xs font-mono uppercase">
-            <Link href="/admin/orders" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Orders</Link>
-            <Link href="/admin/posters" className="border border-yellow-400 bg-yellow-400 px-3 py-2 text-neutral-950">Posters</Link>
-            <Link href="/admin/payments" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Payments</Link>
-          </nav>
+          <AdminNav current="Posters" />
         </div>
 
         <form onSubmit={savePoster} className="mb-10 grid gap-4 border border-neutral-800 bg-neutral-900 p-5 md:grid-cols-2">

@@ -38,3 +38,27 @@ CREATE TABLE IF NOT EXISTS orders (
 
 CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders(created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status);
+
+-- One row per order whose confirmation email has been sent (or is being sent).
+-- Inserting the row first "claims" the email, so the Razorpay verify call and
+-- webhook cannot both send it.
+CREATE TABLE IF NOT EXISTS order_emails (
+  tracking_code TEXT PRIMARY KEY,
+  sent_at TEXT NOT NULL
+);
+
+-- Admin settings. 'password_hash' is set by the forgot-password flow and then
+-- replaces ADMIN_PASSWORD for logging in.
+CREATE TABLE IF NOT EXISTS admin_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- One-time admin password reset links. Only a SHA-256 hash of each token is stored.
+CREATE TABLE IF NOT EXISTS admin_password_resets (
+  token_hash TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+);

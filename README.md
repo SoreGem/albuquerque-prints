@@ -89,6 +89,31 @@ The site is then live at `https://albuquerque-prints.<your-subdomain>.workers.de
 (the first deploy can take a few minutes before its SSL certificate is ready).
 A custom domain can be added later under the Worker's **Settings → Domains & Routes**.
 
+## Emails (Resend)
+
+The site sends two kinds of email through [Resend](https://resend.com) (free: 3,000 emails/month):
+
+- **Order confirmation** to the customer, with the tracking ID and a link to `/track/<tracking ID>`.
+  Manual-payment orders are emailed when placed; Razorpay orders once payment is confirmed.
+  Each order is emailed at most once (the `order_emails` table records it).
+- **Admin password reset**: "Forgot password?" on `/admin/login` emails a one-time link
+  (valid 30 minutes) to the official store email. The new password is stored hashed in the
+  database and replaces `ADMIN_PASSWORD`; changing it signs out all admin sessions.
+
+Until these are set, emails are skipped (orders still work) and the reset button explains it is not set up.
+
+1. Create a Resend account, add and verify your domain, then create an API key.
+2. Set the values (in `.env.local` for development, as secrets in production):
+
+```bash
+npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put EMAIL_FROM     # e.g. Albuquerque Prints <orders@yourdomain.com>
+npx wrangler secret put ADMIN_EMAIL    # official email for reset links (or fill STORE_DETAILS.email)
+npx wrangler secret put SITE_URL       # e.g. https://albuquerque-prints.<subdomain>.workers.dev
+```
+
+3. Run `npm run db:setup` once against the production database to add the new email and password tables.
+
 ## Connecting Razorpay (later)
 
 Everything is already built: checkout, signature verification, webhook, retry for

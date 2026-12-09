@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { AdminNav } from "@/components/admin";
 import type { OrderStatus, StoreOrder } from "@/types";
 import { ORDER_STATUSES } from "@/types";
 
@@ -22,7 +21,6 @@ const PAYMENT_BADGES: Record<string, string> = {
 };
 
 export default function AdminOrdersPage() {
-  const router = useRouter();
   const [orders, setOrders] = useState<StoreOrder[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState("");
@@ -77,16 +75,7 @@ export default function AdminOrdersPage() {
             <p className="font-mono text-xs uppercase text-emerald-400">Admin console</p>
             <h1 className="mt-1 text-3xl font-black uppercase">Orders</h1>
           </div>
-          <nav className="flex gap-2 text-xs font-mono uppercase">
-            <Link href="/admin/orders" className="border border-yellow-400 bg-yellow-400 px-3 py-2 text-neutral-950">Orders</Link>
-            <Link href="/admin/posters" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Posters</Link>
-            <Link href="/admin/payments" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Payments</Link>
-            <button
-              type="button"
-              onClick={async () => { await fetch("/api/admin/logout", { method: "POST" }); router.push("/admin/login"); }}
-              className="border border-neutral-700 px-3 py-2 hover:border-red-400"
-            >Logout</button>
-          </nav>
+          <AdminNav current="Orders" />
         </div>
 
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

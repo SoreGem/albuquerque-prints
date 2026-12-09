@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CheckCircle2, CircleDashed, ExternalLink } from "lucide-react";
+import { AdminNav } from "@/components/admin";
 import { isAdminSession } from "@/lib/adminAuth";
 import { getRazorpayConfig } from "@/lib/razorpay";
 import { STORE_DETAILS } from "@/constants";
@@ -48,11 +49,7 @@ export default async function AdminPaymentsPage() {
             <p className="font-mono text-xs uppercase text-emerald-400">Admin console</p>
             <h1 className="mt-1 text-3xl font-black uppercase">Payments</h1>
           </div>
-          <nav className="flex gap-2 text-xs font-mono uppercase">
-            <Link href="/admin/orders" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Orders</Link>
-            <Link href="/admin/posters" className="border border-neutral-700 px-3 py-2 hover:border-yellow-400">Posters</Link>
-            <Link href="/admin/payments" className="border border-yellow-400 bg-yellow-400 px-3 py-2 text-neutral-950">Payments</Link>
-          </nav>
+          <AdminNav current="Payments" />
         </div>
 
         <section className="mb-8 grid gap-3 sm:grid-cols-3">
