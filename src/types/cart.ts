@@ -1,10 +1,9 @@
 export type PosterSize = "A4" | "A3" | "A2";
 
-export type PosterFrame =
-  | "Unframed"
-  | "Matte Black"
-  | "Crystal Acrylic"
-  | "Hazmat Yellow";
+import type { PosterCover } from "@/data";
+
+/** The poster's front cover (Glass or Fiber), stored under the old name "frame". */
+export type PosterFrame = PosterCover;
 
 export interface CartItem {
   id: string;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AdminNav } from "@/components/admin";
 import type { OrderStatus, StoreOrder } from "@/types";
 import { ORDER_STATUSES } from "@/types";
+import { formatCover } from "@/lib";
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   pending_payment: "Awaiting payment",
@@ -118,7 +119,7 @@ export default function AdminOrdersPage() {
                   <div className="mt-4 space-y-1">
                     {order.items.map((item, index) => (
                       <p key={`${item.posterId}-${item.size}-${item.frame}-${index}`} className="text-xs text-neutral-300">
-                        {item.quantity}× {item.title} — {item.size} / {item.frame}
+                        {item.quantity}× {item.title} — {item.size} / {formatCover(item.frame)}
                       </p>
                     ))}
                   </div>

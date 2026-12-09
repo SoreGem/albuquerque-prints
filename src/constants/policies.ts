@@ -137,7 +137,7 @@ export const POLICY_PAGES: PolicyPage[] = [
       },
       {
         heading: "Packaging",
-        body: ["Unframed prints ship rolled in rigid tubes. Framed prints ship in protective, padded boxes."],
+        body: ["Every poster ships framed, with the glass or fiber front cover you chose, in a protective padded box."],
       },
     ],
   },

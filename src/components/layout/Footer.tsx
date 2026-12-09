@@ -120,6 +120,11 @@ export default function Footer() {
           <p>© {currentYear} {STORE_DETAILS.brandName}. All rights reserved.</p>
           <p className="font-mono uppercase tracking-wider">Archival Prints · Lab Delivered</p>
         </div>
+        <p className="mt-4 text-[11px] leading-relaxed text-neutral-600">
+          Fan-art designs are unofficial tributes and are not affiliated with, sponsored or endorsed by
+          the owners of the games, shows, teams, brands or artists they reference. All trademarks belong
+          to their respective owners.
+        </p>
       </div>
     </footer>
   );

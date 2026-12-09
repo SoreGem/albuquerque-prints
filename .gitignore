@@ -47,3 +47,6 @@ next-env.d.ts
 /.wrangler/
 .dev.vars*
 !.dev.vars.example
+
+# product photos (uploaded to R2, not stored in git)
+/photos/

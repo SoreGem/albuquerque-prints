@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useCartStore } from "@/store";
-import { getPosterImageUrl, isUploadedPosterImage } from "@/lib";
+import { formatCover } from "@/lib";
+import { PosterImage } from "@/components/product";
 import { X, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 
 export default function CartDrawer() {
@@ -68,9 +68,8 @@ export default function CartDrawer() {
                   key={item.id}
                   className="bg-neutral-900 border border-neutral-800 p-3.5 flex gap-3 items-center justify-between"
                 >
-                  <Image
-                    src={getPosterImageUrl(item.imageUrl)}
-                    unoptimized={isUploadedPosterImage(getPosterImageUrl(item.imageUrl))}
+                  <PosterImage
+                    src={item.imageUrl}
                     alt={item.title}
                     width={56}
                     height={72}
@@ -82,7 +81,7 @@ export default function CartDrawer() {
                       {item.title}
                     </h4>
                     <div className="text-[11px] font-mono text-emerald-400 mt-0.5">
-                      {item.size} • {item.frame}
+                      {item.size} • {formatCover(item.frame)}
                     </div>
                     <div className="text-xs font-mono text-yellow-400 font-bold mt-1">
                       ₹{item.unitPrice}

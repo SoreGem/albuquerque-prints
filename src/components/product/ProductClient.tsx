@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import type { Poster } from "@/data";
+import type { PosterFrame, PosterSize } from "@/types";
 import { useCartStore } from "@/store";
-import { getPosterImageUrl, getVariantPrice, isUploadedPosterImage } from "@/lib";
+import { getPosterImages, getVariantPrice } from "@/lib";
+import ProductGallery from "./ProductGallery";
 import { StoreNavigationMenu } from "@/components/layout";
 import {
   ArrowLeft,
@@ -15,11 +16,43 @@ import {
   ShoppingBag,
 } from "lucide-react";
 
+const SIZE_OPTIONS: { id: PosterSize; label: string; dims: string }[] = [
+  { id: "A4", label: "A4", dims: "21.0 x 29.7 cm" },
+  { id: "A3", label: "A3", dims: "29.7 x 42.0 cm" },
+  { id: "A2", label: "A2", dims: "42.0 x 59.4 cm" },
+];
+
+// Front cover of the frame. Stored in each variant's `frame` field.
+const COVER_OPTIONS: { id: PosterFrame; label: string; sub: string }[] = [
+  { id: "Fiber", label: "Fiber Cover", sub: "Lightweight, shatter-resistant front" },
+  { id: "Glass", label: "Glass Cover", sub: "Real glass front, crisp glossy finish" },
+];
+
 export default function ProductClient({ poster }: { poster: Poster }) {
-  const [selectedSize, setSelectedSize] = useState<"A4" | "A3" | "A2">("A4");
-  const [selectedFrame, setSelectedFrame] = useState<
-    "Unframed" | "Matte Black" | "Crystal Acrylic" | "Hazmat Yellow"
-  >("Unframed");
+  // Only the size/cover combinations this poster is sold in (its variants) are offered.
+  const availableSizes = SIZE_OPTIONS.filter((size) =>
+    poster.variants.some((variant) => variant.size === size.id),
+  );
+  const [selectedSize, setSelectedSize] = useState<PosterSize>(
+    availableSizes[0]?.id ?? "A4",
+  );
+  const framesForSize = (size: PosterSize) =>
+    COVER_OPTIONS.filter((frame) =>
+      poster.variants.some((variant) => variant.size === size && variant.frame === frame.id),
+    );
+  const [selectedFrame, setSelectedFrame] = useState<PosterFrame>(
+    framesForSize(availableSizes[0]?.id ?? "A4")[0]?.id ?? "Fiber",
+  );
+  const availableFrames = framesForSize(selectedSize);
+  const lowestPrice = (size: PosterSize) =>
+    Math.min(...poster.variants.filter((variant) => variant.size === size).map((variant) => variant.price));
+
+  function chooseSize(size: PosterSize) {
+    setSelectedSize(size);
+    if (!framesForSize(size).some((frame) => frame.id === selectedFrame)) {
+      setSelectedFrame(framesForSize(size)[0]?.id ?? "Fiber");
+    }
+  }
   const [quantity, setQuantity] = useState(1);
   const [addedNotice, setAddedNotice] = useState(false);
 
@@ -29,13 +62,11 @@ export default function ProductClient({ poster }: { poster: Poster }) {
   const unitPrice = getVariantPrice(poster, selectedSize, selectedFrame);
   const totalPrice = unitPrice * quantity;
 
-  const frameBorderStyles = {
-    Unframed: "border border-neutral-800 p-0",
-    "Matte Black": "border-8 border-black p-2 bg-neutral-900 shadow-2xl",
-    "Crystal Acrylic":
-      "border-4 border-sky-400 p-2 bg-neutral-900 shadow-[0_0_25px_rgba(56,189,248,0.4)]",
-    "Hazmat Yellow":
-      "border-4 border-yellow-400 p-2 bg-neutral-900 shadow-[0_0_25px_rgba(247,208,44,0.4)]",
+  // Preview of the framed cover photo: glass gets a cool glossy edge, fiber stays matte.
+  const frameBorderStyles: Record<PosterFrame, string> = {
+    Fiber: "border-8 border-black p-2 bg-neutral-900 shadow-2xl",
+    Glass:
+      "border-8 border-black p-2 bg-neutral-900 ring-1 ring-sky-200/40 shadow-[0_0_25px_rgba(186,230,253,0.35)]",
   };
 
   const handleAddToCart = () => {
@@ -86,22 +117,14 @@ export default function ProductClient({ poster }: { poster: Poster }) {
       {/* Main Container */}
       <div className="max-w-6xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
-          {/* Left: Dynamic Poster Preview */}
-          <div className="space-y-4">
-            <div className="bg-neutral-900/60 p-6 sm:p-10 border border-neutral-800 flex items-center justify-center">
-              <div
-                className={`transition-all duration-300 max-w-sm w-full aspect-[3/4] relative ${frameBorderStyles[selectedFrame]}`}
-              >
-                <Image
-                  src={getPosterImageUrl(poster.imageUrl)}
-                  unoptimized={isUploadedPosterImage(getPosterImageUrl(poster.imageUrl))}
-                  alt={poster.title}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="w-full h-full object-cover"
-                />
-
-                <div className="absolute top-2 left-2 w-10 h-10 bg-neutral-950 border border-emerald-400 flex flex-col justify-between p-0.5 text-center font-mono shadow-md">
+          {/* Left: Dynamic Poster Preview (min-w-0 stops the swipe carousel widening the grid) */}
+          <div className="min-w-0 space-y-4">
+            <ProductGallery
+              images={getPosterImages(poster)}
+              title={poster.title}
+              coverFrameClassName={frameBorderStyles[selectedFrame]}
+              coverOverlay={
+                <div className="pointer-events-none absolute top-2 left-2 w-10 h-10 bg-neutral-950 border border-emerald-400 flex flex-col justify-between p-0.5 text-center font-mono shadow-md">
                   <span className="text-[7px] text-emerald-300 text-left">
                     {poster.atomicNumber}
                   </span>
@@ -112,16 +135,16 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                     {poster.purity}
                   </span>
                 </div>
-              </div>
-            </div>
+              }
+            />
 
             <p className="text-center font-mono text-xs text-yellow-400">
-              ⚡ Selected: {selectedSize} Size with {selectedFrame}
+              ⚡ Selected: {selectedSize} Size with {selectedFrame} Cover
             </p>
           </div>
 
           {/* Right: Selectors & Price */}
-          <div className="space-y-8">
+          <div className="min-w-0 space-y-8">
             <div>
               <div className="flex items-center gap-2 mb-2 font-mono text-xs">
                 <span className="px-2 py-0.5 bg-emerald-950 border border-emerald-500/40 text-emerald-400 font-bold uppercase">
@@ -149,32 +172,13 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                 </span>
               </label>
               <div className="grid grid-cols-3 gap-3">
-                {[
-                  {
-                    id: "A4" as const,
-                    label: "A4",
-                    dims: "21.0 x 29.7 cm",
-                    extra: "+₹0",
-                  },
-                  {
-                    id: "A3" as const,
-                    label: "A3",
-                    dims: "29.7 x 42.0 cm",
-                    extra: "+₹200",
-                  },
-                  {
-                    id: "A2" as const,
-                    label: "A2",
-                    dims: "42.0 x 59.4 cm",
-                    extra: "+₹500",
-                  },
-                ].map((s) => {
+                {availableSizes.map((s) => {
                   const isSelected = selectedSize === s.id;
                   return (
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => setSelectedSize(s.id)}
+                      onClick={() => chooseSize(s.id)}
                       className={`p-3 text-left border-2 transition-all cursor-pointer ${
                         isSelected
                           ? "bg-yellow-400 text-neutral-950 border-yellow-400 font-bold shadow-lg"
@@ -192,7 +196,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                       <div
                         className={`text-[11px] font-mono mt-1 font-bold ${isSelected ? "text-neutral-950" : "text-emerald-400"}`}
                       >
-                        {s.extra}
+                        from ₹{lowestPrice(s.id)}
                       </div>
                     </button>
                   );
@@ -200,41 +204,16 @@ export default function ProductClient({ poster }: { poster: Poster }) {
               </div>
             </div>
 
-            {/* 2. Framing Options */}
+            {/* 2. Front Cover Options */}
             <div className="space-y-3">
               <label className="text-xs font-mono uppercase text-neutral-400 tracking-wider flex justify-between">
-                <span>2. Choose Frame Style</span>
+                <span>2. Choose Front Cover</span>
                 <span className="text-emerald-400 font-bold">
                   Active: {selectedFrame}
                 </span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  {
-                    id: "Unframed" as const,
-                    label: "Unframed Print",
-                    sub: "Rolled in protective tube",
-                    extra: "+₹0",
-                  },
-                  {
-                    id: "Matte Black" as const,
-                    label: "Matte Black Frame",
-                    sub: "Clean museum finish",
-                    extra: "+₹250",
-                  },
-                  {
-                    id: "Crystal Acrylic" as const,
-                    label: "Crystal Acrylic Frame",
-                    sub: "Optically clear float glass",
-                    extra: "+₹550",
-                  },
-                  {
-                    id: "Hazmat Yellow" as const,
-                    label: "Hazmat Yellow Frame",
-                    sub: "Industrial powder coat",
-                    extra: "+₹400",
-                  },
-                ].map((f) => {
+                {availableFrames.map((f) => {
                   const isSelected = selectedFrame === f.id;
                   return (
                     <button
@@ -259,7 +238,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                       <div
                         className={`text-xs font-mono font-bold mt-1.5 ${isSelected ? "text-yellow-300" : "text-yellow-400"}`}
                       >
-                        {f.extra}
+                        ₹{getVariantPrice(poster, selectedSize, f.id)}
                       </div>
                     </button>
                   );
@@ -277,7 +256,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
                   <div className="text-3xl font-black font-mono text-white">
                     ₹{totalPrice}
                     <span className="text-xs text-neutral-400 font-normal ml-2 font-sans">
-                      (₹{unitPrice} per poster)
+                      (₹{unitPrice} each)
                     </span>
                   </div>
                 </div>
@@ -330,7 +309,7 @@ export default function ProductClient({ poster }: { poster: Poster }) {
               </div>
               <div className="flex items-center gap-2">
                 <Truck className="w-4 h-4 text-yellow-400" />
-                <span>Reinforced Lab Tube Delivery</span>
+                <span>Padded Lab-Box Delivery</span>
               </div>
             </div>
           </div>

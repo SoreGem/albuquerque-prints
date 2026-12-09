@@ -20,6 +20,7 @@ export interface PosterRecord {
   base_price: number;
   description: string;
   image_url: string;
+  images: string[];
   variants: PosterVariant[];
   is_active: boolean;
   created_at: string;
@@ -55,6 +56,35 @@ function nullableString(value: Row[string]) {
   return value === null || value === undefined ? null : String(value);
 }
 
+function parseImages(value: Row[string], cover: string): string[] {
+  try {
+    const images = JSON.parse(String(value ?? "[]"));
+    if (Array.isArray(images) && images.length > 0) return images.map(String);
+  } catch {
+    // fall through to the cover image
+  }
+  return [cover];
+}
+
+/** Shape used by the storefront (camelCase, as in src/data/posters.ts). */
+export function toStorefrontPoster(poster: PosterRecord): Poster {
+  return {
+    id: poster.id,
+    title: poster.title,
+    slug: poster.slug,
+    category: poster.category,
+    elementSymbol: poster.element_symbol,
+    atomicNumber: poster.atomic_number,
+    chemicalCode: poster.chemical_code,
+    purity: poster.purity,
+    basePrice: poster.base_price,
+    description: poster.description,
+    imageUrl: poster.image_url,
+    images: poster.images,
+    variants: poster.variants,
+  };
+}
+
 function mapPoster(row: Row): PosterRecord {
   return {
     id: String(row.id),
@@ -68,6 +98,7 @@ function mapPoster(row: Row): PosterRecord {
     base_price: Number(row.base_price),
     description: String(row.description),
     image_url: String(row.image_url),
+    images: parseImages(row.images, String(row.image_url)),
     variants: JSON.parse(String(row.variants)) as PosterVariant[],
     is_active: Number(row.is_active) === 1,
     created_at: String(row.created_at),
@@ -134,8 +165,8 @@ export async function createPoster(poster: Omit<PosterRecord, "created_at" | "up
     sql: `
       INSERT INTO posters (
         id, title, slug, category, element_symbol, atomic_number, chemical_code,
-        purity, base_price, description, image_url, variants, is_active, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        purity, base_price, description, image_url, images, variants, is_active, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     args: [
       poster.id,
@@ -149,6 +180,7 @@ export async function createPoster(poster: Omit<PosterRecord, "created_at" | "up
       poster.base_price,
       poster.description,
       poster.image_url,
+      JSON.stringify(poster.images),
       JSON.stringify(poster.variants),
       poster.is_active ? 1 : 0,
       now,
@@ -166,7 +198,7 @@ export async function updatePoster(
     sql: `
       UPDATE posters SET title = ?, slug = ?, category = ?, element_symbol = ?,
         atomic_number = ?, chemical_code = ?, purity = ?, base_price = ?,
-        description = ?, image_url = ?, variants = ?, is_active = ?, updated_at = ?
+        description = ?, image_url = ?, images = ?, variants = ?, is_active = ?, updated_at = ?
       WHERE id = ?
     `,
     args: [
@@ -180,6 +212,7 @@ export async function updatePoster(
       poster.base_price,
       poster.description,
       poster.image_url,
+      JSON.stringify(poster.images),
       JSON.stringify(poster.variants),
       poster.is_active ? 1 : 0,
       new Date().toISOString(),

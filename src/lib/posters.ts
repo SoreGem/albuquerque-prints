@@ -1,12 +1,5 @@
-import type { Poster } from "@/data";
+import { GLASS_COVER_ADDON, type Poster } from "@/data";
 import type { PosterFrame, PosterSize } from "@/types";
-
-export const FALLBACK_POSTER_IMAGE =
-  "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1000&q=80";
-
-export function getPosterImageUrl(imageUrl: string | undefined): string {
-  return imageUrl?.trim() ? imageUrl : FALLBACK_POSTER_IMAGE;
-}
 
 export function getVariantPrice(
   poster: Poster,
@@ -19,20 +12,30 @@ export function getVariantPrice(
   if (variant) return variant.price;
 
   const sizePrices: Record<PosterSize, number> = { A4: 0, A3: 200, A2: 500 };
-  const framePrices: Record<PosterFrame, number> = {
-    Unframed: 0,
-    "Matte Black": 250,
-    "Crystal Acrylic": 550,
-    "Hazmat Yellow": 400,
-  };
-  return poster.basePrice + sizePrices[size] + framePrices[frame];
+  return poster.basePrice + sizePrices[size] + (frame === "Glass" ? GLASS_COVER_ADDON : 0);
+}
+
+/** Label for a cart/order line's cover, e.g. "Glass cover". Old orders show their frame name. */
+export function formatCover(frame: string): string {
+  return frame === "Glass" || frame === "Fiber" ? `${frame} cover` : frame;
+}
+
+/** Images uploaded through the admin are stored in R2 and served by /api/images. */
+export function isUploadedPosterImage(imageUrl: string): boolean {
+  return imageUrl.startsWith("/api/images/");
 }
 
 /**
- * Images uploaded through the admin are served by /api/images from R2. The
- * Cloudflare image optimizer can only read static assets or remote URLs, so these
- * are rendered without optimization (uploads are capped at 5 MB).
+ * All photos of a poster in display order; falls back to the single cover image.
+ * Always returns at least one entry ("" when there is no photo, which PosterImage
+ * renders as a "no photo" tile).
  */
-export function isUploadedPosterImage(imageUrl: string): boolean {
-  return imageUrl.startsWith("/api/images/");
+export function getPosterImages(poster: Pick<Poster, "imageUrl" | "images">): string[] {
+  const images = poster.images?.filter(Boolean) ?? [];
+  return images.length > 0 ? images : [poster.imageUrl?.trim() ?? ""];
+}
+
+/** next/image loader for uploaded photos: /api/images resizes them with Cloudflare Images. */
+export function uploadedImageLoader({ src, width, quality }: { src: string; width: number; quality?: number }) {
+  return `${src}?w=${width}&q=${quality ?? 80}`;
 }
