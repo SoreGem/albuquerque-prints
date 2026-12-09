@@ -28,6 +28,8 @@ In `next dev`, the R2 bucket is emulated locally (stored under `.wrangler/`).
 
 Quality checks: `npm run lint` and `npm run build`.
 
+More on running locally (phone testing, OneDrive, testing emails, troubleshooting): [DEVELOPMENT.md](DEVELOPMENT.md).
+
 ## One-time production setup
 
 You need free accounts on [Cloudflare](https://dash.cloudflare.com) and [Turso](https://turso.tech).
