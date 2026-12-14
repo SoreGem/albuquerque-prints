@@ -323,6 +323,92 @@ export async function markPaymentFailed(razorpayOrderId: string) {
   });
 }
 
+export interface RazorpayPaymentSummary {
+  paidCount: number;
+  paidTotal: number;
+  pendingCount: number;
+  failedCount: number;
+  manualCount: number;
+  recent: StoreOrder[];
+}
+
+/** Totals and recent orders for the admin Payments page. Amounts are in rupees. */
+export async function getRazorpayPaymentSummary(recentLimit = 10): Promise<RazorpayPaymentSummary> {
+  const database = getDatabase();
+  const [totals, recent] = await Promise.all([
+    database.execute(`
+      SELECT
+        COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_status = 'paid' THEN 1 ELSE 0 END), 0) AS paid_count,
+        COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_status = 'paid' THEN subtotal ELSE 0 END), 0) AS paid_total,
+        COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_status = 'unpaid' AND status != 'cancelled' THEN 1 ELSE 0 END), 0) AS pending_count,
+        COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_status = 'failed' THEN 1 ELSE 0 END), 0) AS failed_count,
+        COALESCE(SUM(CASE WHEN payment_method = 'manual' THEN 1 ELSE 0 END), 0) AS manual_count
+      FROM orders
+    `),
+    database.execute({
+      sql: "SELECT * FROM orders WHERE payment_method = 'razorpay' ORDER BY created_at DESC LIMIT ?",
+      args: [recentLimit],
+    }),
+  ]);
+  const row = totals.rows[0];
+  return {
+    paidCount: Number(row?.paid_count ?? 0),
+    paidTotal: Number(row?.paid_total ?? 0),
+    pendingCount: Number(row?.pending_count ?? 0),
+    failedCount: Number(row?.failed_count ?? 0),
+    manualCount: Number(row?.manual_count ?? 0),
+    recent: recent.rows.map(mapOrder),
+  };
+}
+
+export interface WebhookActivity {
+  event: string;
+  at: string;
+}
+
+const WEBHOOK_ACCEPTED_KEY = "razorpay_webhook_last_accepted";
+const WEBHOOK_REJECTED_KEY = "razorpay_webhook_last_rejected";
+
+/**
+ * Remembers the latest webhook call so the admin Payments page can show whether
+ * Razorpay is reaching the site. "rejected" means the signature did not match,
+ * which usually means RAZORPAY_WEBHOOK_SECRET differs from the Razorpay dashboard.
+ */
+export async function recordWebhookActivity(outcome: "accepted" | "rejected", event: string) {
+  const now = new Date().toISOString();
+  await getDatabase().execute({
+    sql: `
+      INSERT INTO admin_settings (key, value, updated_at) VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `,
+    args: [
+      outcome === "accepted" ? WEBHOOK_ACCEPTED_KEY : WEBHOOK_REJECTED_KEY,
+      JSON.stringify({ event, at: now } satisfies WebhookActivity),
+      now,
+    ],
+  });
+}
+
+export async function getWebhookActivity(): Promise<{
+  accepted: WebhookActivity | null;
+  rejected: WebhookActivity | null;
+}> {
+  const result = await getDatabase().execute({
+    sql: "SELECT key, value FROM admin_settings WHERE key IN (?, ?)",
+    args: [WEBHOOK_ACCEPTED_KEY, WEBHOOK_REJECTED_KEY],
+  });
+  const read = (key: string): WebhookActivity | null => {
+    const row = result.rows.find((candidate) => candidate.key === key);
+    if (!row) return null;
+    try {
+      return JSON.parse(String(row.value)) as WebhookActivity;
+    } catch {
+      return null;
+    }
+  };
+  return { accepted: read(WEBHOOK_ACCEPTED_KEY), rejected: read(WEBHOOK_REJECTED_KEY) };
+}
+
 export async function getPendingPayment(trackingCode: string) {
   const order = await getOrderByTrackingCode(trackingCode);
   if (

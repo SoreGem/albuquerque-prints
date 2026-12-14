@@ -8,7 +8,8 @@ import { StoreNavigationMenu } from "@/components/layout";
 import { payWithRazorpay } from "@/lib/razorpayCheckout";
 import type { RazorpayCheckoutSession } from "@/types";
 
-type Outcome = "paid" | "manual" | "awaiting_payment";
+// "paying": the order is saved (and the cart cleared) while the Razorpay window is open.
+type Outcome = "paying" | "paid" | "manual" | "awaiting_payment";
 
 export default function CheckoutPage() {
   const { items, getSubtotal, clearCart } = useCartStore();
@@ -98,6 +99,7 @@ export default function CheckoutPage() {
       // The order is saved server-side, so the cart can be cleared before paying.
       clearCart();
       if (data.payment) {
+        setOutcome("paying");
         await collectPayment(data.payment as RazorpayCheckoutSession);
       } else {
         setOutcome("manual");
@@ -107,6 +109,21 @@ export default function CheckoutPage() {
       setSubmitError(error instanceof Error ? error.message : "Unable to place order.");
       setSubmitting(false);
     }
+  }
+
+  if (outcome === "paying") {
+    return (
+      <main className="relative min-h-screen bg-neutral-950 text-neutral-100 grid place-items-center px-4">
+        <div className="max-w-md text-center space-y-5 border border-yellow-400/40 bg-neutral-900 p-8">
+          <ShieldCheck className="w-12 h-12 text-yellow-400 mx-auto" />
+          <h1 className="text-2xl font-black uppercase">Complete your payment</h1>
+          <p className="text-sm text-neutral-400">
+            Your order is saved. Finish paying in the Razorpay window; this page updates when you are done.
+          </p>
+          <p className="font-mono font-bold text-yellow-400">{trackingCode}</p>
+        </div>
+      </main>
+    );
   }
 
   if (outcome === "awaiting_payment") {

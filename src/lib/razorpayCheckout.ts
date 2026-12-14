@@ -62,6 +62,23 @@ export async function payWithRazorpay(session: RazorpayCheckoutSession): Promise
       prefill: session.prefill,
       notes: { tracking_code: session.trackingCode },
       theme: { color: "#facc15" },
+      // UPI first. Typing a UPI ID ("collect") is hidden: on phones Razorpay then
+      // lists the installed UPI apps (GPay, PhonePe, Paytm…) and opens the one
+      // chosen; on desktop it shows a QR code to scan. Cards, netbanking and
+      // wallets stay available below.
+      config: {
+        display: {
+          blocks: {
+            upi: {
+              name: "Pay using any UPI app",
+              instruments: [{ method: "upi" }],
+            },
+          },
+          sequence: ["block.upi"],
+          hide: [{ method: "upi", flows: ["collect"] }],
+          preferences: { show_default_blocks: true },
+        },
+      },
       handler: async (response: RazorpaySuccess) => {
         try {
           const verify = await fetch("/api/payments/razorpay/verify", {

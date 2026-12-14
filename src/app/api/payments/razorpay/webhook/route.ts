@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { getRazorpayConfig, verifyWebhookSignature } from "@/lib/razorpay";
-import { markOrderPaid, markPaymentFailed } from "@/lib/storeDb";
+import { markOrderPaid, markPaymentFailed, recordWebhookActivity } from "@/lib/storeDb";
 import { getSiteUrl } from "@/lib/email";
 import { sendOrderConfirmation } from "@/lib/orderEmails";
 
@@ -25,10 +25,14 @@ export async function POST(request: NextRequest) {
   const rawBody = await request.text();
   const signature = request.headers.get("x-razorpay-signature") ?? "";
   if (!signature || !verifyWebhookSignature(razorpay.webhookSecret, rawBody, signature)) {
+    // Recorded so the admin Payments page can flag a webhook secret mismatch.
+    // The unverified body is not trusted, so its event name is not stored.
+    after(() => recordWebhookActivity("rejected", "invalid signature").catch(() => {}));
     return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
   }
 
   const event = JSON.parse(rawBody) as RazorpayWebhookEvent;
+  after(() => recordWebhookActivity("accepted", event.event ?? "unknown").catch(() => {}));
   const payment = event.payload?.payment?.entity;
   const orderId = event.payload?.order?.entity?.id ?? payment?.order_id;
 
