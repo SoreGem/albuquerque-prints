@@ -27,6 +27,13 @@ CREATE TABLE IF NOT EXISTS orders (
   customer TEXT NOT NULL,
   items TEXT NOT NULL,
   subtotal INTEGER NOT NULL CHECK (subtotal >= 0),
+  -- Coupon discount in rupees; the customer pays subtotal - discount.
+  discount INTEGER NOT NULL DEFAULT 0 CHECK (discount >= 0),
+  coupon_code TEXT,
+  -- 'cod': online_amount is the advance and the rest is paid in cash on delivery.
+  payment_plan TEXT NOT NULL DEFAULT 'prepaid' CHECK (payment_plan IN ('prepaid', 'cod')),
+  -- Rupees charged through Razorpay. NULL on orders placed before this column existed.
+  online_amount INTEGER,
   payment_method TEXT NOT NULL CHECK (payment_method IN ('razorpay', 'manual')),
   payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'paid', 'failed')),
   razorpay_order_id TEXT UNIQUE,
@@ -40,6 +47,22 @@ CREATE TABLE IF NOT EXISTS orders (
 
 CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders(created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status);
+
+-- Discount codes, managed under Admin → Coupons. Codes are stored uppercase.
+CREATE TABLE IF NOT EXISTS coupons (
+  code TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('percent', 'flat')),
+  value INTEGER NOT NULL CHECK (value > 0),
+  min_order INTEGER NOT NULL DEFAULT 0 CHECK (min_order >= 0),
+  max_discount INTEGER CHECK (max_discount IS NULL OR max_discount > 0),
+  expires_at TEXT,
+  usage_limit INTEGER CHECK (usage_limit IS NULL OR usage_limit > 0),
+  -- Counted when an order using the coupon is paid (or placed, for manual orders).
+  times_used INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 
 -- One row per order whose confirmation email has been sent (or is being sent).
 -- Inserting the row first "claims" the email, so the Razorpay verify call and

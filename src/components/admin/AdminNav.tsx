@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/posters", label: "Posters" },
   { href: "/admin/payments", label: "Payments" },
+  { href: "/admin/coupons", label: "Coupons" },
 ] as const;
 
 export type AdminSection = (typeof LINKS)[number]["label"];

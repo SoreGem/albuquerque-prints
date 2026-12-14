@@ -2,24 +2,116 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Clock, ShieldCheck, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Banknote, CheckCircle2, Clock, ShieldCheck, ShoppingBag, Smartphone, Tag, X } from "lucide-react";
 import { useCartStore } from "@/store";
 import { StoreNavigationMenu } from "@/components/layout";
 import { payWithRazorpay } from "@/lib/razorpayCheckout";
-import type { RazorpayCheckoutSession } from "@/types";
+import { useRouter } from "next/navigation";
+import { COD_ADVANCE, isCodAvailable } from "@/lib/orderPricing";
+import {
+  cleanPhoneInput,
+  cleanPostalCodeInput,
+  PHONE_ERROR,
+  PHONE_PATTERN,
+  POSTAL_CODE_ERROR,
+  POSTAL_CODE_PATTERN,
+} from "@/lib/customerValidation";
+import type { CartItem, CustomerDetails, PaymentPlan, RazorpayCheckoutSession } from "@/types";
 
 // "paying": the order is saved (and the cart cleared) while the Razorpay window is open.
 type Outcome = "paying" | "paid" | "manual" | "awaiting_payment";
 
+interface AppliedCoupon {
+  code: string;
+  discount: number;
+  description: string;
+}
+
+const CUSTOMER_FIELDS: { field: keyof CustomerDetails; label: string; type: string; autoComplete: string }[] = [
+  { field: "name", label: "Full name", type: "text", autoComplete: "name" },
+  { field: "email", label: "Email", type: "email", autoComplete: "email" },
+  { field: "phone", label: "Mobile number (10 digits)", type: "tel", autoComplete: "tel-national" },
+  { field: "address", label: "Street address", type: "text", autoComplete: "street-address" },
+  { field: "city", label: "City", type: "text", autoComplete: "address-level2" },
+  { field: "postalCode", label: "PIN code (6 digits)", type: "text", autoComplete: "postal-code" },
+];
+
+const EMPTY_DETAILS: CustomerDetails = { name: "", email: "", phone: "", address: "", city: "", postalCode: "" };
+// Remembered in this browser so a retried order does not need the address typed again.
+const DETAILS_STORAGE_KEY = "wallfy-checkout-details";
+
+/**
+ * Details saved by the last order in this browser. On the server there is no
+ * localStorage, and the form is only shown once the (browser-stored) cart has
+ * items, so reading it while creating the state is safe.
+ */
+function loadSavedDetails(): CustomerDetails {
+  if (typeof window === "undefined") return EMPTY_DETAILS;
+  try {
+    const saved = JSON.parse(localStorage.getItem(DETAILS_STORAGE_KEY) ?? "null") as Partial<CustomerDetails> | null;
+    if (!saved || typeof saved !== "object") return EMPTY_DETAILS;
+    const text = (field: keyof CustomerDetails) => (typeof saved[field] === "string" ? saved[field] : "");
+    return {
+      name: text("name"),
+      email: text("email"),
+      phone: cleanPhoneInput(text("phone")),
+      address: text("address"),
+      city: text("city"),
+      postalCode: cleanPostalCodeInput(text("postalCode")),
+    };
+  } catch {
+    return EMPTY_DETAILS;
+  }
+}
+
 export default function CheckoutPage() {
-  const { items, getSubtotal, clearCart } = useCartStore();
+  const { items, getSubtotal, clearCart, retryOf, restoreOrder } = useCartStore();
+  const router = useRouter();
+  const [details, setDetails] = useState<CustomerDetails>(loadSavedDetails);
+  // Items of the order just placed, so "Retry payment" can put them back in the cart.
+  const [placedItems, setPlacedItems] = useState<CartItem[]>([]);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [trackingCode, setTrackingCode] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [onlinePayments, setOnlinePayments] = useState<boolean | null>(null);
+  const [paymentPlan, setPaymentPlan] = useState<PaymentPlan>("prepaid");
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponError, setCouponError] = useState("");
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  // Cash left to pay on delivery for the order just placed (COD only).
+  const [codBalanceDue, setCodBalanceDue] = useState(0);
 
   const subtotal = getSubtotal();
+  const discount = coupon?.discount ?? 0;
+  const total = subtotal - discount;
+  const codOffered = Boolean(onlinePayments) && isCodAvailable(total);
+  const plan: PaymentPlan = paymentPlan === "cod" && codOffered ? "cod" : "prepaid";
+  const payNow = plan === "cod" ? COD_ADVANCE : total;
+
+  async function applyCouponCode() {
+    const code = couponInput.trim();
+    if (!code) return;
+    setCouponError("");
+    setApplyingCoupon(true);
+    try {
+      const response = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, subtotal }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "This coupon code is not valid.");
+      setCoupon(data as AppliedCoupon);
+      setCouponInput("");
+    } catch (error) {
+      setCoupon(null);
+      setCouponError(error instanceof Error ? error.message : "This coupon code is not valid.");
+    } finally {
+      setApplyingCoupon(false);
+    }
+  }
 
   useEffect(() => {
     fetch("/api/payments/config")
@@ -27,6 +119,12 @@ export default function CheckoutPage() {
       .then((data: { onlinePayments?: boolean }) => setOnlinePayments(Boolean(data.onlinePayments)))
       .catch(() => setOnlinePayments(false));
   }, []);
+
+  function updateDetail(field: keyof CustomerDetails, value: string) {
+    const cleaned =
+      field === "phone" ? cleanPhoneInput(value) : field === "postalCode" ? cleanPostalCodeInput(value) : value;
+    setDetails((current) => ({ ...current, [field]: cleaned }));
+  }
 
   async function collectPayment(session: RazorpayCheckoutSession) {
     setSubmitError("");
@@ -47,22 +145,10 @@ export default function CheckoutPage() {
     }
   }
 
-  async function retryPayment() {
-    setSubmitError("");
-    setSubmitting(true);
-    try {
-      const response = await fetch("/api/payments/razorpay/retry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trackingCode }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to restart payment.");
-      await collectPayment(data.payment);
-    } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Unable to restart payment.");
-      setSubmitting(false);
-    }
+  /** Back to the cart with the same posters, to choose online payment or COD again. */
+  function retryPayment() {
+    restoreOrder(placedItems, trackingCode);
+    router.push("/cart");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -70,10 +156,24 @@ export default function CheckoutPage() {
     if (items.length === 0) return;
     setSubmitError("");
 
-    const form = new FormData(event.currentTarget);
-    const requiredFields = ["name", "email", "phone", "address", "city", "postalCode"];
-    if (requiredFields.some((field) => !String(form.get(field) ?? "").trim())) {
+    const customer: CustomerDetails = {
+      name: details.name.trim(),
+      email: details.email.trim(),
+      phone: details.phone,
+      address: details.address.trim(),
+      city: details.city.trim(),
+      postalCode: details.postalCode,
+    };
+    if (Object.values(customer).some((value) => !value)) {
       setSubmitError("Please complete all customer details.");
+      return;
+    }
+    if (!PHONE_PATTERN.test(customer.phone)) {
+      setSubmitError(PHONE_ERROR);
+      return;
+    }
+    if (!POSTAL_CODE_PATTERN.test(customer.postalCode)) {
+      setSubmitError(POSTAL_CODE_ERROR);
       return;
     }
     setSubmitting(true);
@@ -82,20 +182,23 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          customer: {
-            name: String(form.get("name")),
-            email: String(form.get("email")),
-            phone: String(form.get("phone")),
-            address: String(form.get("address")),
-            city: String(form.get("city")),
-            postalCode: String(form.get("postalCode")),
-          },
+          customer,
           items,
+          couponCode: coupon?.code ?? null,
+          paymentPlan: plan,
+          replacesOrder: retryOf,
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to place order.");
       setTrackingCode(data.tracking_code);
+      setCodBalanceDue(Number(data.cod_balance) || 0);
+      setPlacedItems(items);
+      try {
+        localStorage.setItem(DETAILS_STORAGE_KEY, JSON.stringify(customer));
+      } catch {
+        // Private browsing can block storage; remembering details is optional.
+      }
       // The order is saved server-side, so the cart can be cleared before paying.
       clearCart();
       if (data.payment) {
@@ -136,17 +239,18 @@ export default function CheckoutPage() {
           <Clock className="w-12 h-12 text-yellow-400 mx-auto" />
           <h1 className="text-2xl font-black uppercase">Payment pending</h1>
           <p className="text-sm text-neutral-400">
-            Your order is saved but the payment was not completed. You can try again now.
+            Your order is saved but the payment was not completed. Retry to go back to your cart and choose online
+            payment or cash on delivery.
           </p>
           <p className="font-mono font-bold text-yellow-400">{trackingCode}</p>
           {submitError && <p className="text-xs text-red-400">{submitError}</p>}
           <button
             type="button"
             onClick={retryPayment}
-            disabled={submitting}
+            disabled={placedItems.length === 0}
             className="w-full py-3 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-60 text-neutral-950 font-black text-xs uppercase"
           >
-            {submitting ? "Opening payment..." : "Retry payment"}
+            Retry payment
           </button>
           <Link href={`/track/${trackingCode}`} className="inline-block text-xs text-emerald-400 underline">
             View order status
@@ -165,13 +269,20 @@ export default function CheckoutPage() {
         <div className="max-w-md text-center space-y-5 border border-emerald-500/40 bg-neutral-900 p-8">
           <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
           <h1 className="text-2xl font-black uppercase">
-            {outcome === "paid" ? "Payment successful" : "Order received"}
+            {outcome === "paid" ? (codBalanceDue > 0 ? "Order confirmed" : "Payment successful") : "Order received"}
           </h1>
           <p className="text-sm text-neutral-400">
             {outcome === "paid"
-              ? "Your payment is confirmed and your batch is queued for printing."
+              ? codBalanceDue > 0
+                ? `Your ₹${COD_ADVANCE} advance is received and your batch is queued for printing.`
+                : "Your payment is confirmed and your batch is queued for printing."
               : "Your batch has been placed. We will contact you to confirm payment before printing."}
           </p>
+          {outcome === "paid" && codBalanceDue > 0 && (
+            <p className="border border-yellow-400/40 bg-yellow-400/5 p-3 text-sm text-yellow-200">
+              Please keep <strong>₹{codBalanceDue}</strong> ready to pay in cash on delivery.
+            </p>
+          )}
           {trackingCode && (
             <div className="border border-neutral-700 bg-neutral-950 p-3">
               <p className="text-xs text-neutral-500 uppercase">Tracking code</p>
@@ -217,31 +328,153 @@ export default function CheckoutPage() {
           <StoreNavigationMenu />
         </div>
         <h1 className="text-3xl font-black uppercase mb-8">Checkout</h1>
-        <form onSubmit={handleSubmit} className="grid md:grid-cols-[1fr_240px] gap-6">
+        <form onSubmit={handleSubmit} className="grid md:grid-cols-[1fr_300px] gap-6">
           <div className="space-y-4 bg-neutral-900 border border-neutral-800 p-5">
-            {[
-              ["name", "Full name", "text"],
-              ["email", "Email", "email"],
-              ["phone", "Phone", "tel"],
-              ["address", "Street address", "text"],
-              ["city", "City", "text"],
-              ["postalCode", "Postal code", "text"],
-            ].map(([field, label, type]) => (
-              <label key={field} className="block text-xs font-mono uppercase text-neutral-400">
-                {label}
-                <input
-                  name={field}
-                  type={type}
-                  required
-                  className="mt-2 w-full px-3 py-2.5 bg-neutral-950 border border-neutral-700 text-white outline-none focus:border-yellow-400"
-                />
-              </label>
-            ))}
+            {retryOf && (
+              <p className="border border-yellow-400/40 bg-yellow-400/5 p-3 text-xs text-yellow-200">
+                Placing this order replaces your unpaid order{" "}
+                <span className="font-mono font-bold">{retryOf}</span>. Choose online payment or cash on delivery below.
+              </p>
+            )}
+            {CUSTOMER_FIELDS.map(({ field, label, type, autoComplete }) => {
+              const digitsOnly = field === "phone" || field === "postalCode";
+              const value = details[field];
+              const expectedLength = field === "phone" ? 10 : 6;
+              const incomplete = digitsOnly && value.length > 0 && value.length < expectedLength;
+              return (
+                <label key={field} className="block text-xs font-mono uppercase text-neutral-400">
+                  {label}
+                  <input
+                    name={field}
+                    type={type}
+                    autoComplete={autoComplete}
+                    required
+                    value={value}
+                    onChange={(event) => updateDetail(field, event.target.value)}
+                    {...(digitsOnly && {
+                      inputMode: "numeric" as const,
+                      pattern: field === "phone" ? "\\d{10}" : "[1-9]\\d{5}",
+                      title: field === "phone" ? PHONE_ERROR : POSTAL_CODE_ERROR,
+                    })}
+                    className={`mt-2 w-full px-3 py-2.5 bg-neutral-950 border text-white outline-none focus:border-yellow-400 ${
+                      incomplete ? "border-yellow-400/60" : "border-neutral-700"
+                    } ${digitsOnly ? "font-mono tracking-wider" : ""}`}
+                  />
+                  {incomplete && (
+                    <span className="mt-1 block normal-case text-[11px] text-yellow-400">
+                      {value.length}/{expectedLength} digits
+                    </span>
+                  )}
+                </label>
+              );
+            })}
           </div>
           <aside className="h-fit bg-neutral-900 border border-neutral-800 p-5 space-y-5">
-            <div className="flex justify-between text-sm">
-              <span className="text-neutral-400">Total</span>
-              <span className="text-yellow-400 font-black text-xl">₹{subtotal}</span>
+            {/* Coupon */}
+            <div className="space-y-2">
+              <p className="flex items-center gap-1.5 text-xs font-mono uppercase text-neutral-400">
+                <Tag className="h-3.5 w-3.5" /> Coupon
+              </p>
+              {coupon ? (
+                <div className="flex items-center justify-between gap-2 border border-emerald-500/40 bg-emerald-500/5 px-3 py-2 text-xs">
+                  <span>
+                    <span className="font-mono font-bold text-emerald-300">{coupon.code}</span>
+                    <span className="text-neutral-400"> · {coupon.description}</span>
+                  </span>
+                  <button type="button" onClick={() => setCoupon(null)} aria-label="Remove coupon" className="text-neutral-400 hover:text-white">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    value={couponInput}
+                    onChange={(event) => setCouponInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      // Enter applies the coupon instead of submitting the order.
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void applyCouponCode();
+                      }
+                    }}
+                    placeholder="Enter code"
+                    maxLength={40}
+                    className="min-w-0 flex-1 px-3 py-2 bg-neutral-950 border border-neutral-700 font-mono text-xs uppercase text-white outline-none focus:border-yellow-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyCouponCode}
+                    disabled={applyingCoupon || !couponInput.trim()}
+                    className="border border-neutral-600 px-3 text-xs font-bold uppercase text-neutral-200 hover:border-yellow-400 disabled:opacity-50"
+                  >
+                    {applyingCoupon ? "..." : "Apply"}
+                  </button>
+                </div>
+              )}
+              {couponError && <p className="text-xs text-red-400">{couponError}</p>}
+            </div>
+
+            {/* Payment method */}
+            {onlinePayments && (
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-xs font-mono uppercase text-neutral-400">Payment</legend>
+                <label className={`flex cursor-pointer gap-3 border p-3 text-xs ${plan === "prepaid" ? "border-yellow-400 bg-yellow-400/5" : "border-neutral-700"}`}>
+                  <input type="radio" name="paymentPlan" checked={plan === "prepaid"} onChange={() => setPaymentPlan("prepaid")} className="mt-0.5 accent-yellow-400" />
+                  <span>
+                    <span className="flex items-center gap-1.5 font-bold text-white"><Smartphone className="h-3.5 w-3.5" /> Pay online</span>
+                    <span className="mt-0.5 block text-neutral-400">UPI, cards, net banking or wallets</span>
+                  </span>
+                </label>
+                <label
+                  className={`flex gap-3 border p-3 text-xs ${codOffered ? "cursor-pointer" : "cursor-not-allowed opacity-50"} ${plan === "cod" ? "border-yellow-400 bg-yellow-400/5" : "border-neutral-700"}`}
+                >
+                  <input type="radio" name="paymentPlan" checked={plan === "cod"} disabled={!codOffered} onChange={() => setPaymentPlan("cod")} className="mt-0.5 accent-yellow-400" />
+                  <span>
+                    <span className="flex items-center gap-1.5 font-bold text-white"><Banknote className="h-3.5 w-3.5" /> Cash on delivery</span>
+                    <span className="mt-0.5 block text-neutral-400">
+                      {codOffered
+                        ? `Pay ₹${COD_ADVANCE} now, ₹${total - COD_ADVANCE} in cash on delivery.`
+                        : `Available on orders above ₹${COD_ADVANCE}.`}
+                    </span>
+                  </span>
+                </label>
+                {plan === "cod" && (
+                  <p className="border border-yellow-400/40 bg-yellow-400/5 p-2.5 text-[11px] leading-relaxed text-yellow-200">
+                    The ₹{COD_ADVANCE} advance confirms your order and is adjusted in the total. It is{" "}
+                    <strong>non-refundable</strong> if you cancel or refuse the parcel at delivery.
+                  </p>
+                )}
+              </fieldset>
+            )}
+
+            {/* Totals */}
+            <div className="space-y-1.5 border-t border-neutral-800 pt-4 text-sm">
+              <div className="flex justify-between text-neutral-400">
+                <span>Subtotal</span>
+                <span>₹{subtotal}</span>
+              </div>
+              {discount > 0 && (
+                <div className="flex justify-between text-emerald-400">
+                  <span>Coupon ({coupon?.code})</span>
+                  <span>−₹{discount}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-neutral-400">Total</span>
+                <span className="text-yellow-400 font-black text-xl">₹{total}</span>
+              </div>
+              {plan === "cod" && (
+                <>
+                  <div className="flex justify-between text-xs text-neutral-300">
+                    <span>Pay now (advance)</span>
+                    <span>₹{COD_ADVANCE}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-neutral-300">
+                    <span>Cash on delivery</span>
+                    <span>₹{total - COD_ADVANCE}</span>
+                  </div>
+                </>
+              )}
             </div>
             {onlinePayments === false && (
               <p className="border border-neutral-700 bg-neutral-950 p-3 text-xs text-neutral-400">
@@ -256,7 +489,13 @@ export default function CheckoutPage() {
             )}
             {submitError && <p className="text-xs text-red-400">{submitError}</p>}
             <button type="submit" disabled={submitting || onlinePayments === null} className="w-full py-3 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-60 text-neutral-950 font-black text-xs uppercase">
-              {submitting ? "Processing..." : onlinePayments ? `Pay ₹${subtotal}` : "Place order"}
+              {submitting
+                ? "Processing..."
+                : onlinePayments
+                  ? plan === "cod"
+                    ? `Pay ₹${payNow} advance`
+                    : `Pay ₹${payNow}`
+                  : "Place order"}
             </button>
             <p className="text-[10px] leading-relaxed text-neutral-500">
               By placing this order you agree to our{" "}

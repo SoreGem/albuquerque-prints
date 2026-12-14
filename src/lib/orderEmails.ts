@@ -2,6 +2,7 @@ import { STORE_DETAILS } from "@/constants";
 import type { StoreOrder } from "@/types";
 import { emailLayout, escapeHtml, getEmailConfig, getOfficialEmail, sendEmail } from "@/lib/email";
 import { getDatabase } from "@/lib/storeDb";
+import { codBalance, orderTotal } from "@/lib/orderPricing";
 
 function formatRupees(amount: number) {
   return `₹${amount.toLocaleString("en-IN")}`;
@@ -10,9 +11,31 @@ function formatRupees(amount: number) {
 export function buildOrderConfirmationEmail(order: StoreOrder, siteUrl: string) {
   const trackingLink = `${siteUrl}/track/${encodeURIComponent(order.tracking_code)}`;
   const manualPayment = order.payment_method === "manual";
+  const cashDue = codBalance(order);
+  const total = orderTotal(order);
   const paymentNote = manualPayment
     ? "We will contact you shortly to arrange payment."
-    : "Your payment has been received.";
+    : order.payment_plan === "cod"
+      ? `Your ${formatRupees(order.online_amount)} advance has been received (non-refundable). Please keep ${formatRupees(cashDue)} ready to pay in cash on delivery.`
+      : "Your payment has been received.";
+  const discountRowHtml =
+    order.discount > 0
+      ? `<tr>
+        <td style="padding:8px 0;font-size:14px;color:#059669;">Coupon${order.coupon_code ? ` (${escapeHtml(order.coupon_code)})` : ""}</td>
+        <td align="right" style="padding:8px 0;font-size:14px;color:#059669;">−${formatRupees(order.discount)}</td>
+      </tr>`
+      : "";
+  const codRowsHtml =
+    order.payment_plan === "cod" && !manualPayment
+      ? `<tr>
+        <td style="padding:4px 0;font-size:13px;color:#71717a;">Advance paid</td>
+        <td align="right" style="padding:4px 0;font-size:13px;color:#71717a;">${formatRupees(order.online_amount)}</td>
+      </tr>
+      <tr>
+        <td style="padding:4px 0;font-size:14px;font-weight:bold;">To pay on delivery</td>
+        <td align="right" style="padding:4px 0;font-size:14px;font-weight:bold;">${formatRupees(cashDue)}</td>
+      </tr>`
+      : "";
   const subject = `Order confirmed: ${order.tracking_code}`;
 
   const itemRowsHtml = order.items
@@ -41,10 +64,12 @@ export function buildOrderConfirmationEmail(order: StoreOrder, siteUrl: string) 
     </p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       ${itemRowsHtml}
+      ${discountRowHtml}
       <tr>
         <td style="padding:12px 0;font-size:14px;font-weight:bold;">Total</td>
-        <td align="right" style="padding:12px 0;font-size:14px;font-weight:bold;">${formatRupees(order.subtotal)}</td>
+        <td align="right" style="padding:12px 0;font-size:14px;font-weight:bold;">${formatRupees(total)}</td>
       </tr>
+      ${codRowsHtml}
     </table>
     <p style="margin:16px 0 0;font-size:12px;color:#71717a;line-height:1.5;">
       Shipping to: ${escapeHtml(order.customer.address)}, ${escapeHtml(order.customer.city)} ${escapeHtml(order.customer.postalCode)}<br>
@@ -63,7 +88,11 @@ export function buildOrderConfirmationEmail(order: StoreOrder, siteUrl: string) 
     ...order.items.map(
       (item) => `${item.quantity} x ${item.title} (${item.size} / ${item.frame}): ${formatRupees(item.unitPrice * item.quantity)}`,
     ),
-    `Total: ${formatRupees(order.subtotal)}`,
+    ...(order.discount > 0 ? [`Coupon${order.coupon_code ? ` (${order.coupon_code})` : ""}: -${formatRupees(order.discount)}`] : []),
+    `Total: ${formatRupees(total)}`,
+    ...(order.payment_plan === "cod" && !manualPayment
+      ? [`Advance paid: ${formatRupees(order.online_amount)}`, `To pay on delivery: ${formatRupees(cashDue)}`]
+      : []),
     "",
     `Shipping to: ${order.customer.address}, ${order.customer.city} ${order.customer.postalCode}`,
   ].join("\n");

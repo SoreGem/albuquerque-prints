@@ -4,6 +4,7 @@ export type {
   OrderItem,
   OrderStatus,
   PaymentMethod,
+  PaymentPlan,
   PaymentStatus,
   RazorpayCheckoutSession,
   StoreOrder,

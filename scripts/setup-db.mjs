@@ -23,6 +23,20 @@ if (!posterColumns.includes("images")) {
 }
 await db.execute("UPDATE posters SET images = json_array(image_url) WHERE images = '[]'");
 
+// Coupons and cash on delivery added discount / coupon / payment-plan columns to orders.
+const orderColumns = (await db.execute("PRAGMA table_info(orders)")).rows.map((row) => row.name);
+const newOrderColumns = [
+  ["discount", "INTEGER NOT NULL DEFAULT 0 CHECK (discount >= 0)"],
+  ["coupon_code", "TEXT"],
+  ["payment_plan", "TEXT NOT NULL DEFAULT 'prepaid' CHECK (payment_plan IN ('prepaid', 'cod'))"],
+  ["online_amount", "INTEGER"],
+];
+for (const [name, definition] of newOrderColumns) {
+  if (orderColumns.includes(name)) continue;
+  await db.execute(`ALTER TABLE orders ADD COLUMN ${name} ${definition}`);
+  console.log(`Added orders.${name} column.`);
+}
+
 // Frame styles (Unframed / Matte Black / ...) were replaced by a front-cover choice
 // (Fiber / Glass). Per size, Fiber takes the old framed price (or unframed + 250)
 // and Glass costs GLASS_COVER_ADDON more; base_price becomes the cheapest variant.

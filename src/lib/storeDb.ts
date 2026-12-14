@@ -4,9 +4,11 @@ import type {
   OrderItem,
   OrderStatus,
   PaymentMethod,
+  PaymentPlan,
   PaymentStatus,
   StoreOrder,
 } from "@/types";
+import type { Coupon, CouponKind } from "@/lib/orderPricing";
 
 export interface PosterRecord {
   id: string;
@@ -107,13 +109,23 @@ function mapPoster(row: Row): PosterRecord {
 }
 
 function mapOrder(row: Row): StoreOrder {
+  const subtotal = Number(row.subtotal);
+  // The ?? fallbacks cover orders placed before these columns existed.
+  const discount = Number(row.discount ?? 0);
   return {
     id: String(row.id),
     tracking_code: String(row.tracking_code),
     status: String(row.status) as OrderStatus,
     customer: JSON.parse(String(row.customer)) as StoreOrder["customer"],
     items: JSON.parse(String(row.items)) as OrderItem[],
-    subtotal: Number(row.subtotal),
+    subtotal,
+    discount,
+    coupon_code: nullableString(row.coupon_code),
+    payment_plan: row.payment_plan === "cod" ? "cod" : "prepaid",
+    online_amount:
+      row.online_amount === null || row.online_amount === undefined
+        ? subtotal - discount
+        : Number(row.online_amount),
     payment_method: String(row.payment_method) as PaymentMethod,
     payment_status: String(row.payment_status) as PaymentStatus,
     razorpay_order_id: nullableString(row.razorpay_order_id),
@@ -254,6 +266,10 @@ export async function createOrder(input: {
   customer: StoreOrder["customer"];
   items: OrderItem[];
   subtotal: number;
+  discount: number;
+  couponCode: string | null;
+  paymentPlan: PaymentPlan;
+  onlineAmount: number;
   paymentMethod: PaymentMethod;
   razorpayOrderId: string | null;
 }): Promise<StoreOrder> {
@@ -266,9 +282,10 @@ export async function createOrder(input: {
     sql: `
       INSERT INTO orders (
         id, tracking_code, status, customer, items, subtotal,
+        discount, coupon_code, payment_plan, online_amount,
         payment_method, payment_status, razorpay_order_id,
         courier_name, tracking_url, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, NULL, NULL, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, NULL, NULL, ?, ?)
     `,
     args: [
       crypto.randomUUID(),
@@ -277,12 +294,18 @@ export async function createOrder(input: {
       JSON.stringify(input.customer),
       JSON.stringify(input.items),
       input.subtotal,
+      input.discount,
+      input.couponCode,
+      input.paymentPlan,
+      input.onlineAmount,
       input.paymentMethod,
       input.razorpayOrderId,
       now,
       now,
     ],
   });
+  // Manual orders are final when placed; Razorpay orders count once paid (markOrderPaid).
+  if (input.couponCode && input.paymentMethod === "manual") await countCouponUse(input.couponCode);
   const order = await getOrderByTrackingCode(input.trackingCode);
   if (!order) throw new Error("Order creation did not return the saved order.");
   return order;
@@ -294,7 +317,7 @@ export async function createOrder(input: {
  */
 export async function markOrderPaid(razorpayOrderId: string, razorpayPaymentId: string) {
   const now = new Date().toISOString();
-  await getDatabase().execute({
+  const update = await getDatabase().execute({
     sql: `
       UPDATE orders SET
         payment_status = 'paid',
@@ -310,7 +333,10 @@ export async function markOrderPaid(razorpayOrderId: string, razorpayPaymentId: 
     sql: "SELECT * FROM orders WHERE razorpay_order_id = ?",
     args: [razorpayOrderId],
   });
-  return result.rows[0] ? mapOrder(result.rows[0]) : null;
+  const order = result.rows[0] ? mapOrder(result.rows[0]) : null;
+  // rowsAffected is 1 only for the first report of this payment, so a coupon is counted once.
+  if (update.rowsAffected > 0 && order?.coupon_code) await countCouponUse(order.coupon_code);
+  return order;
 }
 
 export async function markPaymentFailed(razorpayOrderId: string) {
@@ -325,7 +351,10 @@ export async function markPaymentFailed(razorpayOrderId: string) {
 
 export interface RazorpayPaymentSummary {
   paidCount: number;
+  /** Rupees received online (full payments plus COD advances). */
   paidTotal: number;
+  /** Cash still to collect on COD orders that are confirmed but not yet delivered. */
+  codDue: number;
   pendingCount: number;
   failedCount: number;
   manualCount: number;
@@ -339,7 +368,9 @@ export async function getRazorpayPaymentSummary(recentLimit = 10): Promise<Razor
     database.execute(`
       SELECT
         COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_status = 'paid' THEN 1 ELSE 0 END), 0) AS paid_count,
-        COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_status = 'paid' THEN subtotal ELSE 0 END), 0) AS paid_total,
+        COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_status = 'paid' THEN COALESCE(online_amount, subtotal - discount) ELSE 0 END), 0) AS paid_total,
+        COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_plan = 'cod' AND payment_status = 'paid'
+          AND status NOT IN ('delivered', 'cancelled') THEN subtotal - discount - online_amount ELSE 0 END), 0) AS cod_due,
         COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_status = 'unpaid' AND status != 'cancelled' THEN 1 ELSE 0 END), 0) AS pending_count,
         COALESCE(SUM(CASE WHEN payment_method = 'razorpay' AND payment_status = 'failed' THEN 1 ELSE 0 END), 0) AS failed_count,
         COALESCE(SUM(CASE WHEN payment_method = 'manual' THEN 1 ELSE 0 END), 0) AS manual_count
@@ -354,6 +385,7 @@ export async function getRazorpayPaymentSummary(recentLimit = 10): Promise<Razor
   return {
     paidCount: Number(row?.paid_count ?? 0),
     paidTotal: Number(row?.paid_total ?? 0),
+    codDue: Number(row?.cod_due ?? 0),
     pendingCount: Number(row?.pending_count ?? 0),
     failedCount: Number(row?.failed_count ?? 0),
     manualCount: Number(row?.manual_count ?? 0),
@@ -409,18 +441,94 @@ export async function getWebhookActivity(): Promise<{
   return { accepted: read(WEBHOOK_ACCEPTED_KEY), rejected: read(WEBHOOK_REJECTED_KEY) };
 }
 
-export async function getPendingPayment(trackingCode: string) {
-  const order = await getOrderByTrackingCode(trackingCode);
-  if (
-    !order ||
-    order.payment_method !== "razorpay" ||
-    order.payment_status === "paid" ||
-    order.status !== "pending_payment" ||
-    !order.razorpay_order_id
-  ) {
-    return null;
-  }
-  return order;
+function mapCoupon(row: Row): Coupon {
+  const optionalNumber = (value: Row[string]) =>
+    value === null || value === undefined ? null : Number(value);
+  return {
+    code: String(row.code),
+    kind: String(row.kind) as CouponKind,
+    value: Number(row.value),
+    min_order: Number(row.min_order),
+    max_discount: optionalNumber(row.max_discount),
+    expires_at: nullableString(row.expires_at),
+    usage_limit: optionalNumber(row.usage_limit),
+    times_used: Number(row.times_used),
+    is_active: Number(row.is_active) === 1,
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+export async function listCoupons(): Promise<Coupon[]> {
+  const result = await getDatabase().execute("SELECT * FROM coupons ORDER BY created_at DESC");
+  return result.rows.map(mapCoupon);
+}
+
+/** Looks a coupon up by its (already uppercased) code. */
+export async function getCoupon(code: string): Promise<Coupon | null> {
+  const result = await getDatabase().execute({ sql: "SELECT * FROM coupons WHERE code = ?", args: [code] });
+  return result.rows[0] ? mapCoupon(result.rows[0]) : null;
+}
+
+export async function createCoupon(
+  coupon: Pick<Coupon, "code" | "kind" | "value" | "min_order" | "max_discount" | "expires_at" | "usage_limit">,
+) {
+  const now = new Date().toISOString();
+  await getDatabase().execute({
+    sql: `
+      INSERT INTO coupons (
+        code, kind, value, min_order, max_discount, expires_at, usage_limit,
+        times_used, is_active, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)
+    `,
+    args: [
+      coupon.code,
+      coupon.kind,
+      coupon.value,
+      coupon.min_order,
+      coupon.max_discount,
+      coupon.expires_at,
+      coupon.usage_limit,
+      now,
+      now,
+    ],
+  });
+  return getCoupon(coupon.code);
+}
+
+export async function setCouponActive(code: string, isActive: boolean) {
+  const result = await getDatabase().execute({
+    sql: "UPDATE coupons SET is_active = ?, updated_at = ? WHERE code = ?",
+    args: [isActive ? 1 : 0, new Date().toISOString(), code],
+  });
+  return result.rowsAffected > 0;
+}
+
+export async function deleteCoupon(code: string) {
+  const result = await getDatabase().execute({ sql: "DELETE FROM coupons WHERE code = ?", args: [code] });
+  return result.rowsAffected > 0;
+}
+
+async function countCouponUse(code: string) {
+  await getDatabase().execute({
+    sql: "UPDATE coupons SET times_used = times_used + 1, updated_at = ? WHERE code = ?",
+    args: [new Date().toISOString(), code],
+  });
+}
+
+/**
+ * Cancels an unpaid order that the customer re-placed from the cart (Retry payment).
+ * Only an order still awaiting payment, with the same customer email, is touched.
+ */
+export async function cancelReplacedOrder(trackingCode: string, customerEmail: string) {
+  await getDatabase().execute({
+    sql: `
+      UPDATE orders SET status = 'cancelled', updated_at = ?
+      WHERE tracking_code = ? AND status = 'pending_payment' AND payment_status != 'paid'
+        AND lower(json_extract(customer, '$.email')) = lower(?)
+    `,
+    args: [new Date().toISOString(), trackingCode, customerEmail],
+  });
 }
 
 export async function updateOrder(
@@ -447,6 +555,10 @@ export async function getOrderForTracking(trackingCode: string) {
     status: order.status,
     payment_method: order.payment_method,
     payment_status: order.payment_status,
+    payment_plan: order.payment_plan,
+    online_amount: order.online_amount,
+    discount: order.discount,
+    coupon_code: order.coupon_code,
     items: order.items,
     subtotal: order.subtotal,
     courier_name: order.courier_name,

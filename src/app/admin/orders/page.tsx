@@ -5,6 +5,7 @@ import { AdminNav } from "@/components/admin";
 import type { OrderStatus, StoreOrder } from "@/types";
 import { ORDER_STATUSES } from "@/types";
 import { formatCover } from "@/lib";
+import { codBalance, orderTotal } from "@/lib/orderPricing";
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   pending_payment: "Awaiting payment",
@@ -101,15 +102,31 @@ export default function AdminOrdersPage() {
                       <p className="font-mono text-xs text-yellow-400">{order.tracking_code}</p>
                       <p className="mt-1 font-bold">{order.customer.name}</p>
                     </div>
-                    <p className="text-sm font-mono text-white">₹{order.subtotal}</p>
+                    <p className="text-right text-sm font-mono text-white">
+                      ₹{orderTotal(order)}
+                      {order.discount > 0 && (
+                        <span className="block text-[10px] text-emerald-400">
+                          −₹{order.discount} {order.coupon_code ?? "coupon"}
+                        </span>
+                      )}
+                    </p>
                   </div>
                   <p className="mt-2 flex flex-wrap gap-2 text-[10px] font-mono uppercase">
                     <span className={`border px-2 py-0.5 ${PAYMENT_BADGES[order.payment_status] ?? "border-neutral-700"}`}>
                       {order.payment_status}
                     </span>
                     <span className="border border-neutral-700 px-2 py-0.5 text-neutral-400">
-                      {order.payment_method === "razorpay" ? "Razorpay" : "Manual payment"}
+                      {order.payment_method === "manual"
+                        ? "Manual payment"
+                        : order.payment_plan === "cod"
+                          ? `COD · ₹${order.online_amount} advance`
+                          : "Razorpay"}
                     </span>
+                    {order.payment_plan === "cod" && order.payment_status === "paid" && order.status !== "cancelled" && (
+                      <span className="border border-yellow-400/60 bg-yellow-400/10 px-2 py-0.5 text-yellow-300">
+                        {order.status === "delivered" ? "Cash collected" : "Collect"} ₹{codBalance(order)}
+                      </span>
+                    )}
                     {order.razorpay_payment_id && (
                       <span className="border border-neutral-700 px-2 py-0.5 normal-case text-neutral-400">{order.razorpay_payment_id}</span>
                     )}

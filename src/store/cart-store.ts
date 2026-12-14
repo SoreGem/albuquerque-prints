@@ -7,6 +7,13 @@ export type { CartItem } from "@/types";
 interface CartStore {
   items: CartItem[];
   isOpen: boolean;
+  /**
+   * Tracking code of an unpaid order whose items were put back in the cart to
+   * pay again. Placing the new order cancels that one.
+   */
+  retryOf: string | null;
+  /** Order lines may hold an old frame name, so `frame` is any string here; those lines are skipped. */
+  restoreOrder: (items: (Omit<CartItem, "id" | "frame"> & { frame: string })[], trackingCode: string) => void;
   openCart: () => void;
   closeCart: () => void;
   addItem: (item: Omit<CartItem, "id">) => void;
@@ -22,6 +29,37 @@ export const useCartStore = create<CartStore>()(
     (set, get) => ({
       items: [],
       isOpen: false,
+      retryOf: null,
+
+      restoreOrder: (orderItems, trackingCode) => {
+        const merged = new Map<string, CartItem>();
+        for (const item of orderItems) {
+          // Orders from before glass/fiber covers hold old frame names that can't be bought now.
+          if (!(POSTER_COVERS as readonly string[]).includes(item.frame)) continue;
+          const frame = item.frame as CartItem["frame"];
+          const id = `${item.posterId}-${item.size}-${frame}`;
+          const existing = merged.get(id);
+          const quantity = Math.max(1, Math.floor(item.quantity));
+          merged.set(
+            id,
+            existing
+              ? { ...existing, quantity: existing.quantity + quantity }
+              : {
+                  id,
+                  posterId: item.posterId,
+                  title: item.title,
+                  slug: item.slug,
+                  imageUrl: item.imageUrl,
+                  chemicalCode: item.chemicalCode,
+                  size: item.size,
+                  frame,
+                  unitPrice: item.unitPrice,
+                  quantity,
+                },
+          );
+        }
+        set({ items: [...merged.values()], retryOf: trackingCode, isOpen: false });
+      },
 
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),
@@ -69,7 +107,7 @@ export const useCartStore = create<CartStore>()(
         });
       },
 
-      clearCart: () => set({ items: [] }),
+      clearCart: () => set({ items: [], retryOf: null }),
 
       getTotalItems: () => {
         return get().items.reduce((total, item) => total + item.quantity, 0);

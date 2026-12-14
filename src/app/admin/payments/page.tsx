@@ -132,7 +132,7 @@ function RecentPayments({ summary }: { summary: RazorpayPaymentSummary }) {
           <tr>
             <th className="px-3 py-2 font-normal">Order</th>
             <th className="px-3 py-2 font-normal">Customer</th>
-            <th className="px-3 py-2 text-right font-normal">Amount</th>
+            <th className="px-3 py-2 text-right font-normal">Charged online</th>
             <th className="px-3 py-2 font-normal">Payment</th>
             <th className="px-3 py-2 font-normal">Razorpay payment ID</th>
             <th className="px-3 py-2 font-normal">Date</th>
@@ -143,7 +143,10 @@ function RecentPayments({ summary }: { summary: RazorpayPaymentSummary }) {
             <tr key={order.id} className="bg-neutral-950">
               <td className="px-3 py-2 font-mono text-yellow-400">{order.tracking_code}</td>
               <td className="px-3 py-2 text-neutral-300">{order.customer.name}</td>
-              <td className="px-3 py-2 text-right font-mono text-white">{rupees.format(order.subtotal)}</td>
+              <td className="px-3 py-2 text-right font-mono text-white">
+                {rupees.format(order.online_amount)}
+                {order.payment_plan === "cod" && <span className="block text-[10px] text-yellow-400">COD advance</span>}
+              </td>
               <td className="px-3 py-2">
                 <span className={`border px-2 py-0.5 font-mono text-[10px] uppercase ${PAYMENT_BADGES[order.payment_status]}`}>
                   {order.payment_status}
@@ -236,8 +239,9 @@ export default async function AdminPaymentsPage() {
             {loadError && <p className="mb-4 text-sm text-red-400">{loadError}</p>}
             {summary && (
               <>
-                <section className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-                  <Tile label="Collected" value={rupees.format(summary.paidTotal)} tone="text-emerald-400" />
+                <section className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  <Tile label="Collected online" value={rupees.format(summary.paidTotal)} tone="text-emerald-400" />
+                  <Tile label="COD cash to collect" value={rupees.format(summary.codDue)} tone={summary.codDue ? "text-yellow-400" : "text-white"} />
                   <Tile label="Paid" value={summary.paidCount} />
                   <Tile label="Awaiting payment" value={summary.pendingCount} tone={summary.pendingCount ? "text-yellow-400" : "text-white"} />
                   <Tile label="Failed" value={summary.failedCount} tone={summary.failedCount ? "text-red-400" : "text-white"} />

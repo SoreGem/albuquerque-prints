@@ -1,4 +1,5 @@
 import { STORE_DETAILS as S } from "./storeDetails";
+import { COD_ADVANCE } from "@/lib/orderPricing";
 
 export interface PolicySection {
   heading: string;
@@ -95,6 +96,13 @@ export const POLICY_PAGES: PolicyPage[] = [
         heading: "Cancellations",
         body: [
           "You can cancel an order for a full refund before it moves to \"Processing\" (printing). Once printing starts, each poster is made for you and the order cannot be cancelled.",
+        ],
+      },
+      {
+        heading: "Cash on delivery",
+        body: [
+          `Cash-on-delivery orders are confirmed with an advance of ₹${COD_ADVANCE}, paid online when you order. The advance is adjusted against your order total, and the remaining amount is paid in cash on delivery.`,
+          `The ₹${COD_ADVANCE} advance is non-refundable if you cancel a cash-on-delivery order or refuse the parcel at delivery, as it covers printing and shipping costs already incurred. If we cancel the order, or the item arrives damaged or incorrect, the advance is refunded in full.`,
         ],
       },
       {

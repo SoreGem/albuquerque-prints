@@ -18,6 +18,12 @@ export const ORDER_STATUSES: OrderStatus[] = [
 /** "razorpay" = paid online; "manual" = placed while online payments were disabled. */
 export type PaymentMethod = "razorpay" | "manual";
 export type PaymentStatus = "unpaid" | "paid" | "failed";
+/**
+ * "prepaid" = the whole total is paid online.
+ * "cod" = a fixed advance (COD_ADVANCE) is paid online and the rest in cash on delivery.
+ * For COD orders, payment_status describes the advance.
+ */
+export type PaymentPlan = "prepaid" | "cod";
 
 export interface OrderItem {
   posterId: string;
@@ -47,7 +53,14 @@ export interface StoreOrder {
   status: OrderStatus;
   customer: CustomerDetails;
   items: OrderItem[];
+  /** Sum of the items, before any coupon discount. */
   subtotal: number;
+  /** Coupon discount in rupees (0 when no coupon was used). */
+  discount: number;
+  coupon_code: string | null;
+  payment_plan: PaymentPlan;
+  /** Rupees charged through Razorpay: the full total, or the COD advance. */
+  online_amount: number;
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;
   razorpay_order_id: string | null;

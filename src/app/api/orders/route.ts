@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { randomUUID } from "node:crypto";
-import { createOrder, getPosterForOrder } from "@/lib/storeDb";
+import { cancelReplacedOrder, createOrder, getCoupon, getPosterForOrder } from "@/lib/storeDb";
+import { PHONE_ERROR, PHONE_PATTERN, POSTAL_CODE_ERROR, POSTAL_CODE_PATTERN } from "@/lib/customerValidation";
+import { applyCoupon, COD_ADVANCE, codBalance, isCodAvailable, normalizeCouponCode } from "@/lib/orderPricing";
 import { createRazorpayOrder, getRazorpayConfig } from "@/lib/razorpay";
 import { GLASS_COVER_ADDON, POSTER_COVERS } from "@/data";
 import { getSiteUrl } from "@/lib/email";
@@ -30,14 +32,23 @@ export async function POST(request: NextRequest) {
   const cleanCustomer = {
     name: String(customer.name).trim().slice(0, 160),
     email: String(customer.email).trim().slice(0, 254),
-    phone: String(customer.phone).trim().slice(0, 40),
+    phone: String(customer.phone).trim(),
     address: String(customer.address).trim().slice(0, 300),
     city: String(customer.city).trim().slice(0, 120),
-    postalCode: String(customer.postalCode).trim().slice(0, 24),
+    postalCode: String(customer.postalCode).trim(),
   };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanCustomer.email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
+  if (!PHONE_PATTERN.test(cleanCustomer.phone)) {
+    return NextResponse.json({ error: PHONE_ERROR }, { status: 400 });
+  }
+  if (!POSTAL_CODE_PATTERN.test(cleanCustomer.postalCode)) {
+    return NextResponse.json({ error: POSTAL_CODE_ERROR }, { status: 400 });
+  }
+  // Retry payment: the unpaid order these items came from (cancelled below once the new one exists).
+  const replacesOrder =
+    typeof body.replacesOrder === "string" ? body.replacesOrder.trim().toUpperCase().slice(0, 40) : null;
 
   const orderItems: OrderItem[] = [];
   for (const rawItem of body.items) {
@@ -96,6 +107,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Order total is invalid." }, { status: 400 });
   }
 
+  // Coupon: re-checked here, whatever the checkout page showed.
+  let discount = 0;
+  let couponCode: string | null = null;
+  if (typeof body.couponCode === "string" && body.couponCode.trim()) {
+    const code = normalizeCouponCode(body.couponCode).slice(0, 40);
+    const result = applyCoupon(await getCoupon(code), subtotal);
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+    discount = result.discount;
+    couponCode = result.code;
+  }
+  const total = subtotal - discount;
+
   const trackingCode = `AP${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
   const razorpay = getRazorpayConfig();
 
@@ -106,24 +129,39 @@ export async function POST(request: NextRequest) {
       customer: cleanCustomer,
       items: orderItems,
       subtotal,
+      discount,
+      couponCode,
+      paymentPlan: "prepaid",
+      onlineAmount: 0,
       paymentMethod: "manual",
       razorpayOrderId: null,
     });
+    if (replacesOrder) await cancelReplacedOrder(replacesOrder, cleanCustomer.email);
     // Razorpay orders are emailed once payment is confirmed (verify route / webhook).
     const siteUrl = getSiteUrl(request);
     after(() => sendOrderConfirmation(order, siteUrl));
     return NextResponse.json(
-      { tracking_code: order.tracking_code, status: order.status, payment: null },
+      { tracking_code: order.tracking_code, status: order.status, cod_balance: codBalance(order), payment: null },
       { status: 201 },
     );
   }
 
+  // Cash on delivery: only the advance is charged now; the rest is cash on delivery.
+  const paymentPlan = body.paymentPlan === "cod" ? "cod" : "prepaid";
+  if (paymentPlan === "cod" && !isCodAvailable(total)) {
+    return NextResponse.json(
+      { error: `Cash on delivery is available on orders above ₹${COD_ADVANCE}. Please pay online.` },
+      { status: 400 },
+    );
+  }
+  const onlineAmount = paymentPlan === "cod" ? COD_ADVANCE : total;
+
   let razorpayOrder;
   try {
     razorpayOrder = await createRazorpayOrder(razorpay, {
-      amountPaise: subtotal * 100,
+      amountPaise: onlineAmount * 100,
       receipt: trackingCode,
-      notes: { tracking_code: trackingCode },
+      notes: { tracking_code: trackingCode, payment_plan: paymentPlan },
     });
   } catch (error) {
     console.error(error);
@@ -138,9 +176,14 @@ export async function POST(request: NextRequest) {
     customer: cleanCustomer,
     items: orderItems,
     subtotal,
+    discount,
+    couponCode,
+    paymentPlan,
+    onlineAmount,
     paymentMethod: "razorpay",
     razorpayOrderId: razorpayOrder.id,
   });
+  if (replacesOrder) await cancelReplacedOrder(replacesOrder, cleanCustomer.email);
   const payment: RazorpayCheckoutSession = {
     provider: "razorpay",
     keyId: razorpay.keyId,
@@ -151,7 +194,7 @@ export async function POST(request: NextRequest) {
     prefill: { name: cleanCustomer.name, email: cleanCustomer.email, contact: cleanCustomer.phone },
   };
   return NextResponse.json(
-    { tracking_code: order.tracking_code, status: order.status, payment },
+    { tracking_code: order.tracking_code, status: order.status, cod_balance: codBalance(order), payment },
     { status: 201 },
   );
 }
