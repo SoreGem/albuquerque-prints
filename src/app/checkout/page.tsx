@@ -6,7 +6,6 @@ import { ArrowLeft, Banknote, CheckCircle2, Clock, ShieldCheck, ShoppingBag, Sma
 import { useCartStore } from "@/store";
 import { StoreNavigationMenu } from "@/components/layout";
 import { payWithRazorpay } from "@/lib/razorpayCheckout";
-import { useRouter } from "next/navigation";
 import { COD_ADVANCE, isCodAvailable } from "@/lib/orderPricing";
 import {
   cleanPhoneInput,
@@ -66,7 +65,6 @@ function loadSavedDetails(): CustomerDetails {
 
 export default function CheckoutPage() {
   const { items, getSubtotal, clearCart, retryOf, restoreOrder } = useCartStore();
-  const router = useRouter();
   const [details, setDetails] = useState<CustomerDetails>(loadSavedDetails);
   // Items of the order just placed, so "Retry payment" can put them back in the cart.
   const [placedItems, setPlacedItems] = useState<CartItem[]>([]);
@@ -145,10 +143,16 @@ export default function CheckoutPage() {
     }
   }
 
-  /** Back to the cart with the same posters, to choose online payment or COD again. */
+  /**
+   * Back to the checkout form with the same posters (and address), to choose
+   * online payment or COD again. We are already on /checkout, so clearing the
+   * outcome is enough to show the form.
+   */
   function retryPayment() {
     restoreOrder(placedItems, trackingCode);
-    router.push("/cart");
+    setSubmitError("");
+    setOutcome(null);
+    window.scrollTo({ top: 0 });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -239,8 +243,8 @@ export default function CheckoutPage() {
           <Clock className="w-12 h-12 text-yellow-400 mx-auto" />
           <h1 className="text-2xl font-black uppercase">Payment pending</h1>
           <p className="text-sm text-neutral-400">
-            Your order is saved but the payment was not completed. Retry to go back to your cart and choose online
-            payment or cash on delivery.
+            Your order is saved but the payment was not completed. Retry to choose online payment or cash on
+            delivery again.
           </p>
           <p className="font-mono font-bold text-yellow-400">{trackingCode}</p>
           {submitError && <p className="text-xs text-red-400">{submitError}</p>}

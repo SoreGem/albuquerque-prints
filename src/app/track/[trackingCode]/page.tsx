@@ -69,9 +69,9 @@ export default function TrackingResultPage({
   }, [params, loadOrder]);
 
   /**
-   * Puts the unpaid order's posters back in the cart and opens it, so the customer
-   * can choose online payment or cash on delivery again. Placing the new order
-   * cancels this one.
+   * Puts the unpaid order's posters back in the cart and opens checkout, so the
+   * customer can choose online payment or cash on delivery again. Placing the new
+   * order cancels this one.
    */
   function retryPayment() {
     if (!order) return;
@@ -82,7 +82,7 @@ export default function TrackingResultPage({
     }
     setPaying(true);
     restoreOrder(order.items, trackingCode.trim().toUpperCase());
-    router.push("/cart");
+    router.push("/checkout");
   }
 
   if (error) {
@@ -151,7 +151,7 @@ export default function TrackingResultPage({
                   disabled={paying}
                   className="w-full bg-yellow-400 px-5 py-3 text-xs font-black uppercase text-neutral-950 hover:bg-yellow-300 disabled:opacity-60 sm:w-auto"
                 >
-                  {paying ? "Opening cart..." : "Retry payment"}
+                  {paying ? "Opening checkout..." : "Retry payment"}
                 </button>
               )}
               {payError && <p className="text-xs text-red-400">{payError}</p>}
