@@ -16,6 +16,7 @@ import {
   POSTAL_CODE_PATTERN,
 } from "@/lib/customerValidation";
 import type { CartItem, CustomerDetails, PaymentPlan, RazorpayCheckoutSession } from "@/types";
+import AddressFields from "./AddressFields";
 
 // "paying": the order is saved (and the cart cleared) while the Razorpay window is open.
 type Outcome = "paying" | "paid" | "manual" | "awaiting_payment";
@@ -26,16 +27,34 @@ interface AppliedCoupon {
   description: string;
 }
 
-const CUSTOMER_FIELDS: { field: keyof CustomerDetails; label: string; type: string; autoComplete: string }[] = [
+// Contact fields; the delivery address fields are in AddressFields.
+const CONTACT_FIELDS: { field: "name" | "email" | "phone"; label: string; type: string; autoComplete: string }[] = [
   { field: "name", label: "Full name", type: "text", autoComplete: "name" },
-  { field: "email", label: "Email", type: "email", autoComplete: "email" },
+  { field: "email", label: "Email (for your order confirmation)", type: "email", autoComplete: "email" },
   { field: "phone", label: "Mobile number (10 digits)", type: "tel", autoComplete: "tel-national" },
-  { field: "address", label: "Street address", type: "text", autoComplete: "street-address" },
-  { field: "city", label: "City", type: "text", autoComplete: "address-level2" },
-  { field: "postalCode", label: "PIN code (6 digits)", type: "text", autoComplete: "postal-code" },
 ];
 
-const EMPTY_DETAILS: CustomerDetails = { name: "", email: "", phone: "", address: "", city: "", postalCode: "" };
+const EMPTY_DETAILS: CustomerDetails = {
+  name: "",
+  email: "",
+  phone: "",
+  address: "",
+  locality: "",
+  city: "",
+  state: "",
+  postalCode: "",
+};
+
+/**
+ * One key per checkout attempt, so a repeated "Pay" request returns the same order.
+ * getRandomValues also works on plain http (e.g. testing from a phone on the LAN),
+ * where crypto.randomUUID is unavailable.
+ */
+function newRequestKey() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 // Remembered in this browser so a retried order does not need the address typed again.
 const DETAILS_STORAGE_KEY = "wallfy-checkout-details";
 
@@ -55,7 +74,9 @@ function loadSavedDetails(): CustomerDetails {
       email: text("email"),
       phone: cleanPhoneInput(text("phone")),
       address: text("address"),
+      locality: text("locality"),
       city: text("city"),
+      state: text("state"),
       postalCode: cleanPostalCodeInput(text("postalCode")),
     };
   } catch {
@@ -66,6 +87,7 @@ function loadSavedDetails(): CustomerDetails {
 export default function CheckoutPage() {
   const { items, getSubtotal, clearCart, retryOf, restoreOrder } = useCartStore();
   const [details, setDetails] = useState<CustomerDetails>(loadSavedDetails);
+  const [requestKey, setRequestKey] = useState(newRequestKey);
   // Items of the order just placed, so "Retry payment" can put them back in the cart.
   const [placedItems, setPlacedItems] = useState<CartItem[]>([]);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -118,9 +140,8 @@ export default function CheckoutPage() {
       .catch(() => setOnlinePayments(false));
   }, []);
 
-  function updateDetail(field: keyof CustomerDetails, value: string) {
-    const cleaned =
-      field === "phone" ? cleanPhoneInput(value) : field === "postalCode" ? cleanPostalCodeInput(value) : value;
+  function updateContact(field: "name" | "email" | "phone", value: string) {
+    const cleaned = field === "phone" ? cleanPhoneInput(value) : value;
     setDetails((current) => ({ ...current, [field]: cleaned }));
   }
 
@@ -150,6 +171,7 @@ export default function CheckoutPage() {
    */
   function retryPayment() {
     restoreOrder(placedItems, trackingCode);
+    setRequestKey(newRequestKey());
     setSubmitError("");
     setOutcome(null);
     window.scrollTo({ top: 0 });
@@ -165,11 +187,19 @@ export default function CheckoutPage() {
       email: details.email.trim(),
       phone: details.phone,
       address: details.address.trim(),
+      locality: details.locality?.trim() ?? "",
       city: details.city.trim(),
+      state: details.state?.trim() ?? "",
       postalCode: details.postalCode,
     };
-    if (Object.values(customer).some((value) => !value)) {
+    // Everything except locality is required.
+    const required = [customer.name, customer.email, customer.phone, customer.address, customer.city, customer.state, customer.postalCode];
+    if (required.some((value) => !value)) {
       setSubmitError("Please complete all customer details.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
+      setSubmitError("Enter a valid email address. Your order confirmation is sent there.");
       return;
     }
     if (!PHONE_PATTERN.test(customer.phone)) {
@@ -191,10 +221,13 @@ export default function CheckoutPage() {
           couponCode: coupon?.code ?? null,
           paymentPlan: plan,
           replacesOrder: retryOf,
+          requestKey,
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to place order.");
+      // The next checkout (e.g. after Retry) is a new attempt with a new key.
+      setRequestKey(newRequestKey());
       setTrackingCode(data.tracking_code);
       setCodBalanceDue(Number(data.cod_balance) || 0);
       setPlacedItems(items);
@@ -340,11 +373,10 @@ export default function CheckoutPage() {
                 <span className="font-mono font-bold">{retryOf}</span>. Choose online payment or cash on delivery below.
               </p>
             )}
-            {CUSTOMER_FIELDS.map(({ field, label, type, autoComplete }) => {
-              const digitsOnly = field === "phone" || field === "postalCode";
+            {CONTACT_FIELDS.map(({ field, label, type, autoComplete }) => {
+              const isPhone = field === "phone";
               const value = details[field];
-              const expectedLength = field === "phone" ? 10 : 6;
-              const incomplete = digitsOnly && value.length > 0 && value.length < expectedLength;
+              const incomplete = isPhone && value.length > 0 && value.length < 10;
               return (
                 <label key={field} className="block text-xs font-mono uppercase text-neutral-400">
                   {label}
@@ -354,24 +386,19 @@ export default function CheckoutPage() {
                     autoComplete={autoComplete}
                     required
                     value={value}
-                    onChange={(event) => updateDetail(field, event.target.value)}
-                    {...(digitsOnly && {
-                      inputMode: "numeric" as const,
-                      pattern: field === "phone" ? "\\d{10}" : "[1-9]\\d{5}",
-                      title: field === "phone" ? PHONE_ERROR : POSTAL_CODE_ERROR,
-                    })}
+                    onChange={(event) => updateContact(field, event.target.value)}
+                    {...(isPhone && { inputMode: "numeric" as const, pattern: "\\d{10}", title: PHONE_ERROR })}
                     className={`mt-2 w-full px-3 py-2.5 bg-neutral-950 border text-white outline-none focus:border-yellow-400 ${
                       incomplete ? "border-yellow-400/60" : "border-neutral-700"
-                    } ${digitsOnly ? "font-mono tracking-wider" : ""}`}
+                    } ${isPhone ? "font-mono tracking-wider" : ""}`}
                   />
                   {incomplete && (
-                    <span className="mt-1 block normal-case text-[11px] text-yellow-400">
-                      {value.length}/{expectedLength} digits
-                    </span>
+                    <span className="mt-1 block normal-case text-[11px] text-yellow-400">{value.length}/10 digits</span>
                   )}
                 </label>
               );
             })}
+            <AddressFields details={details} setDetails={setDetails} />
           </div>
           <aside className="h-fit bg-neutral-900 border border-neutral-800 p-5 space-y-5">
             {/* Coupon */}

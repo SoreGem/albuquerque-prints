@@ -26,3 +26,36 @@ export function cleanPhoneInput(value: string) {
 export function cleanPostalCodeInput(value: string) {
   return value.replace(/\D/g, "").slice(0, 6);
 }
+
+/** States and union territories, offered as suggestions in the State field (which stays free text). */
+export const INDIAN_STATES = [
+  "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh",
+  "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat", "Haryana",
+  "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep",
+  "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Puducherry",
+  "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand",
+  "West Bengal",
+] as const;
+
+/** One-line delivery address, e.g. "12 MG Road, Sigra, Varanasi, Uttar Pradesh 221010". */
+export function formatAddress(customer: {
+  address: string;
+  locality?: string;
+  city: string;
+  state?: string;
+  postalCode: string;
+}) {
+  const parts = [customer.address, customer.locality, customer.city, customer.state]
+    .map((part) => part?.trim())
+    .filter(Boolean);
+  return `${parts.join(", ")} ${customer.postalCode}`.trim();
+}
+
+/** What /api/pincode/[pin] returns for a known PIN code. */
+export interface PinCodeInfo {
+  pin: string;
+  city: string;
+  state: string;
+  /** Post office names in that PIN area, offered as locality suggestions. */
+  localities: string[];
+}

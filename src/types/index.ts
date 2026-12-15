@@ -1,5 +1,7 @@
 export type { CartItem, PosterFrame, PosterSize } from "./cart";
 export type {
+  AdminOrder,
+  ConfirmationEmailStatus,
   CustomerDetails,
   OrderItem,
   OrderStatus,

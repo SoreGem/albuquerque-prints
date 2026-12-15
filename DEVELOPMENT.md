@@ -72,9 +72,11 @@ can stay empty and the feature they enable is skipped.
 | `TURSO_DATABASE_URL` | `file:data/store.db` | the app cannot start |
 | `TURSO_AUTH_TOKEN` | empty for a `file:` database | — |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | `rzp_test_…` test keys | checkout takes orders as "Manual payment" |
+| `SMTP_USER`, `SMTP_PASSWORD` | a Gmail address and its Google app password (no domain needed, ~500/day) | Resend is used if set up, otherwise emails are skipped |
 | `RESEND_API_KEY`, `EMAIL_FROM` | your Resend key and a sender on a verified domain | order emails are skipped; a warning is logged |
 | `ADMIN_EMAIL` | the inbox that should get reset links | falls back to `STORE_DETAILS.email` |
 | `SITE_URL` | leave empty | links in emails use the address of the request (`http://localhost:3000`) |
+| `PINCODE_API_URL` | leave empty | uses `https://api.postalpincode.in/pincode` for checkout PIN lookup |
 | `IMAGE_FALLBACK_ORIGIN` | the live site URL | poster photos uploaded on the live site show as missing locally |
 
 `.env.local`, `.dev.vars` and `data/` are git-ignored: never commit real keys or the local database.
@@ -89,12 +91,14 @@ can stay empty and the feature they enable is skipped.
 
 ## Testing the email features locally
 
-Both email features need `RESEND_API_KEY` and `EMAIL_FROM` in `.env.local`.
+Both email features need either `SMTP_USER` and `SMTP_PASSWORD` (Gmail), or `RESEND_API_KEY` and
+`EMAIL_FROM` (Resend), in `.env.local`. Gmail wins when both are set.
 
 - **Order confirmation**: place an order with your own email address. It is sent once per order
   (recorded in the `order_emails` table). Manual-payment orders are emailed when placed; Razorpay
   orders once the payment is confirmed. If emails are not configured, the terminal shows
-  `confirmation email skipped`.
+  `confirmation email skipped`. Admin → Orders shows each order's email status (sent / failed, with
+  the error) and can send it again.
 - **Admin password reset**: click "Forgot password?" on `/admin/login`. The link goes to `ADMIN_EMAIL`
   (or `STORE_DETAILS.email`), is valid for 30 minutes, and a new one can be requested once a minute.
 

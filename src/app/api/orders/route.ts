@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { randomUUID } from "node:crypto";
-import { cancelReplacedOrder, createOrder, getCoupon, getPosterForOrder } from "@/lib/storeDb";
+import {
+  cancelReplacedOrder,
+  createOrder,
+  getCoupon,
+  getOrderByRequestKey,
+  getPosterForOrder,
+  isUniqueConstraintError,
+} from "@/lib/storeDb";
 import { PHONE_ERROR, PHONE_PATTERN, POSTAL_CODE_ERROR, POSTAL_CODE_PATTERN } from "@/lib/customerValidation";
 import { applyCoupon, COD_ADVANCE, codBalance, isCodAvailable, normalizeCouponCode } from "@/lib/orderPricing";
-import { createRazorpayOrder, getRazorpayConfig } from "@/lib/razorpay";
+import { createRazorpayOrder, getRazorpayConfig, type RazorpayConfig } from "@/lib/razorpay";
 import { GLASS_COVER_ADDON, POSTER_COVERS } from "@/data";
 import { getSiteUrl } from "@/lib/email";
 import { sendOrderConfirmation } from "@/lib/orderEmails";
-import type { OrderItem, PosterFrame, RazorpayCheckoutSession } from "@/types";
+import type { CustomerDetails, OrderItem, PosterFrame, RazorpayCheckoutSession, StoreOrder } from "@/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -21,20 +28,30 @@ export async function POST(request: NextRequest) {
   if (body.items.length > 50) {
     return NextResponse.json({ error: "Too many different items in one order." }, { status: 400 });
   }
+  // The checkout page sends one key per checkout attempt. A repeated request
+  // (double tap, network retry) gets the order already made for that key.
+  const requestKey =
+    typeof body.requestKey === "string" && /^[A-Za-z0-9-]{16,64}$/.test(body.requestKey) ? body.requestKey : null;
+  if (requestKey) {
+    const existing = await getOrderByRequestKey(requestKey);
+    if (existing) return orderResponse(existing, getRazorpayConfig(), 200);
+  }
   const customer = body.customer;
   if (!isRecord(customer)) {
     return NextResponse.json({ error: "Complete customer details are required." }, { status: 400 });
   }
-  const required = ["name", "email", "phone", "address", "city", "postalCode"];
+  const required = ["name", "email", "phone", "address", "city", "state", "postalCode"];
   if (required.some((field) => typeof customer[field] !== "string" || !customer[field].trim())) {
     return NextResponse.json({ error: "Complete customer details are required." }, { status: 400 });
   }
-  const cleanCustomer = {
+  const cleanCustomer: CustomerDetails = {
     name: String(customer.name).trim().slice(0, 160),
     email: String(customer.email).trim().slice(0, 254),
     phone: String(customer.phone).trim(),
     address: String(customer.address).trim().slice(0, 300),
+    locality: typeof customer.locality === "string" ? customer.locality.trim().slice(0, 200) : "",
     city: String(customer.city).trim().slice(0, 120),
+    state: String(customer.state).trim().slice(0, 80),
     postalCode: String(customer.postalCode).trim(),
   };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanCustomer.email)) {
@@ -124,7 +141,7 @@ export async function POST(request: NextRequest) {
 
   if (!razorpay) {
     // Online payments are not connected yet: record the order and collect payment manually.
-    const order = await createOrder({
+    const saved = await saveOrder({
       trackingCode,
       customer: cleanCustomer,
       items: orderItems,
@@ -135,15 +152,15 @@ export async function POST(request: NextRequest) {
       onlineAmount: 0,
       paymentMethod: "manual",
       razorpayOrderId: null,
+      requestKey,
     });
+    if (!saved.created) return orderResponse(saved.order, null, 200);
     if (replacesOrder) await cancelReplacedOrder(replacesOrder, cleanCustomer.email);
-    // Razorpay orders are emailed once payment is confirmed (verify route / webhook).
+    // Nothing to pay online, so the order is confirmed now. Razorpay orders are
+    // emailed only once the payment is verified (verify route / webhook).
     const siteUrl = getSiteUrl(request);
-    after(() => sendOrderConfirmation(order, siteUrl));
-    return NextResponse.json(
-      { tracking_code: order.tracking_code, status: order.status, cod_balance: codBalance(order), payment: null },
-      { status: 201 },
-    );
+    after(() => sendOrderConfirmation(saved.order, siteUrl));
+    return orderResponse(saved.order, null, 201);
   }
 
   // Cash on delivery: only the advance is charged now; the rest is cash on delivery.
@@ -171,7 +188,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const order = await createOrder({
+  const saved = await saveOrder({
     trackingCode,
     customer: cleanCustomer,
     items: orderItems,
@@ -182,19 +199,55 @@ export async function POST(request: NextRequest) {
     onlineAmount,
     paymentMethod: "razorpay",
     razorpayOrderId: razorpayOrder.id,
+    requestKey,
   });
-  if (replacesOrder) await cancelReplacedOrder(replacesOrder, cleanCustomer.email);
-  const payment: RazorpayCheckoutSession = {
-    provider: "razorpay",
-    keyId: razorpay.keyId,
-    razorpayOrderId: razorpayOrder.id,
-    amount: razorpayOrder.amount,
-    currency: "INR",
-    trackingCode: order.tracking_code,
-    prefill: { name: cleanCustomer.name, email: cleanCustomer.email, contact: cleanCustomer.phone },
-  };
+  if (saved.created && replacesOrder) await cancelReplacedOrder(replacesOrder, cleanCustomer.email);
+  return orderResponse(saved.order, razorpay, saved.created ? 201 : 200);
+}
+
+/**
+ * Creates the order. If a concurrent request with the same requestKey saved its
+ * order first, returns that one instead (created: false).
+ */
+async function saveOrder(input: Parameters<typeof createOrder>[0]) {
+  try {
+    return { order: await createOrder(input), created: true };
+  } catch (error) {
+    if (input.requestKey && isUniqueConstraintError(error)) {
+      const existing = await getOrderByRequestKey(input.requestKey);
+      if (existing) return { order: existing, created: false };
+    }
+    throw error;
+  }
+}
+
+/**
+ * The checkout response for an order: its tracking code and, while the online
+ * payment is still due, what the browser needs to open Razorpay Checkout.
+ */
+function orderResponse(order: StoreOrder, razorpay: RazorpayConfig | null, status: number) {
+  const razorpayOrderId =
+    razorpay &&
+    order.payment_method === "razorpay" &&
+    order.status === "pending_payment" &&
+    order.payment_status !== "paid"
+      ? order.razorpay_order_id
+      : null;
+  const payment: RazorpayCheckoutSession | null =
+    razorpay && razorpayOrderId
+      ? {
+          provider: "razorpay",
+          keyId: razorpay.keyId,
+          razorpayOrderId,
+          // The Razorpay order was created for exactly this amount (full total or COD advance).
+          amount: order.online_amount * 100,
+          currency: "INR",
+          trackingCode: order.tracking_code,
+          prefill: { name: order.customer.name, email: order.customer.email, contact: order.customer.phone },
+        }
+      : null;
   return NextResponse.json(
     { tracking_code: order.tracking_code, status: order.status, cod_balance: codBalance(order), payment },
-    { status: 201 },
+    { status },
   );
 }

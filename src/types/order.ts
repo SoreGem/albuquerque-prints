@@ -42,8 +42,13 @@ export interface CustomerDetails {
   name: string;
   email: string;
   phone: string;
+  /** Street address / house number. */
   address: string;
+  /** Apartment / area / locality. Optional; missing on older orders. */
+  locality?: string;
   city: string;
+  /** Required for new orders; missing on orders placed before it was asked. */
+  state?: string;
   postalCode: string;
 }
 
@@ -70,6 +75,18 @@ export interface StoreOrder {
   tracking_url: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type ConfirmationEmailStatus = "sending" | "sent" | "failed";
+
+/** An order as the admin sees it, with its confirmation email's delivery state (null = never attempted). */
+export interface AdminOrder extends StoreOrder {
+  confirmation_email: {
+    status: ConfirmationEmailStatus;
+    attempts: number;
+    last_error: string | null;
+    updated_at: string | null;
+  } | null;
 }
 
 /** Sent to the browser so it can open Razorpay Checkout. Contains no secrets. */

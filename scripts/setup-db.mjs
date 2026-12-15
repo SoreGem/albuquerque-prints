@@ -30,11 +30,30 @@ const newOrderColumns = [
   ["coupon_code", "TEXT"],
   ["payment_plan", "TEXT NOT NULL DEFAULT 'prepaid' CHECK (payment_plan IN ('prepaid', 'cod'))"],
   ["online_amount", "INTEGER"],
+  ["request_key", "TEXT"],
 ];
 for (const [name, definition] of newOrderColumns) {
   if (orderColumns.includes(name)) continue;
   await db.execute(`ALTER TABLE orders ADD COLUMN ${name} ${definition}`);
   console.log(`Added orders.${name} column.`);
+}
+// Created here, not in schema.sql, because older databases only get the column above.
+await db.execute(
+  "CREATE UNIQUE INDEX IF NOT EXISTS orders_request_key_idx ON orders(request_key) WHERE request_key IS NOT NULL",
+);
+
+// Confirmation emails record their delivery status so failures can be retried.
+const emailColumns = (await db.execute("PRAGMA table_info(order_emails)")).rows.map((row) => row.name);
+const newEmailColumns = [
+  ["status", "TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sending', 'sent', 'failed'))"],
+  ["attempts", "INTEGER NOT NULL DEFAULT 1"],
+  ["last_error", "TEXT"],
+  ["updated_at", "TEXT"],
+];
+for (const [name, definition] of newEmailColumns) {
+  if (emailColumns.includes(name)) continue;
+  await db.execute(`ALTER TABLE order_emails ADD COLUMN ${name} ${definition}`);
+  console.log(`Added order_emails.${name} column.`);
 }
 
 // Frame styles (Unframed / Matte Black / ...) were replaced by a front-cover choice

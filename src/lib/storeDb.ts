@@ -1,6 +1,8 @@
 import { createClient, type Client, type Row } from "@libsql/client";
 import type { Poster, PosterVariant } from "@/data";
 import type {
+  AdminOrder,
+  ConfirmationEmailStatus,
   OrderItem,
   OrderStatus,
   PaymentMethod,
@@ -246,14 +248,41 @@ export function deactivatePoster(id: string) {
   return setPosterActive(id, false);
 }
 
-export async function listOrders(): Promise<StoreOrder[]> {
-  const result = await getDatabase().execute(
-    "SELECT * FROM orders ORDER BY created_at DESC",
-  );
-  return result.rows.map(mapOrder);
+/** Orders for the admin, each with the state of its confirmation email. */
+export async function listOrders(): Promise<AdminOrder[]> {
+  const result = await getDatabase().execute(`
+    SELECT orders.*,
+      order_emails.status AS email_status,
+      order_emails.attempts AS email_attempts,
+      order_emails.last_error AS email_error,
+      COALESCE(order_emails.updated_at, order_emails.sent_at) AS email_updated_at
+    FROM orders
+    LEFT JOIN order_emails ON order_emails.tracking_code = orders.tracking_code
+    ORDER BY orders.created_at DESC
+  `);
+  return result.rows.map((row) => ({
+    ...mapOrder(row),
+    confirmation_email:
+      row.email_status === null || row.email_status === undefined
+        ? null
+        : {
+            status: String(row.email_status) as ConfirmationEmailStatus,
+            attempts: Number(row.email_attempts ?? 1),
+            last_error: nullableString(row.email_error),
+            updated_at: nullableString(row.email_updated_at),
+          },
+  }));
 }
 
-async function getOrderByTrackingCode(trackingCode: string) {
+export async function getOrderByRequestKey(requestKey: string) {
+  const result = await getDatabase().execute({
+    sql: "SELECT * FROM orders WHERE request_key = ?",
+    args: [requestKey],
+  });
+  return result.rows[0] ? mapOrder(result.rows[0]) : null;
+}
+
+export async function getOrderByTrackingCode(trackingCode: string) {
   const result = await getDatabase().execute({
     sql: "SELECT * FROM orders WHERE tracking_code = ?",
     args: [trackingCode],
@@ -272,6 +301,8 @@ export async function createOrder(input: {
   onlineAmount: number;
   paymentMethod: PaymentMethod;
   razorpayOrderId: string | null;
+  /** From the checkout page; a second order with the same key is rejected by a unique index. */
+  requestKey?: string | null;
 }): Promise<StoreOrder> {
   const now = new Date().toISOString();
   // Online payments start as "pending_payment" and only move to "received"
@@ -283,9 +314,9 @@ export async function createOrder(input: {
       INSERT INTO orders (
         id, tracking_code, status, customer, items, subtotal,
         discount, coupon_code, payment_plan, online_amount,
-        payment_method, payment_status, razorpay_order_id,
+        payment_method, payment_status, razorpay_order_id, request_key,
         courier_name, tracking_url, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, NULL, NULL, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?, NULL, NULL, ?, ?)
     `,
     args: [
       crypto.randomUUID(),
@@ -300,6 +331,7 @@ export async function createOrder(input: {
       input.onlineAmount,
       input.paymentMethod,
       input.razorpayOrderId,
+      input.requestKey ?? null,
       now,
       now,
     ],

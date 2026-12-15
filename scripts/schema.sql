@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_plan TEXT NOT NULL DEFAULT 'prepaid' CHECK (payment_plan IN ('prepaid', 'cod')),
   -- Rupees charged through Razorpay. NULL on orders placed before this column existed.
   online_amount INTEGER,
+  -- Key sent by the checkout page; a repeated request with it returns this order (see orders_request_key_idx).
+  request_key TEXT,
   payment_method TEXT NOT NULL CHECK (payment_method IN ('razorpay', 'manual')),
   payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'paid', 'failed')),
   razorpay_order_id TEXT UNIQUE,
@@ -67,9 +69,14 @@ CREATE TABLE IF NOT EXISTS coupons (
 -- One row per order whose confirmation email has been sent (or is being sent).
 -- Inserting the row first "claims" the email, so the Razorpay verify call and
 -- webhook cannot both send it.
+-- status: 'sending' (claimed), 'sent' or 'failed' (retried on the next trigger or from Admin → Orders).
 CREATE TABLE IF NOT EXISTS order_emails (
   tracking_code TEXT PRIMARY KEY,
-  sent_at TEXT NOT NULL
+  sent_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sending', 'sent', 'failed')),
+  attempts INTEGER NOT NULL DEFAULT 1,
+  last_error TEXT,
+  updated_at TEXT
 );
 
 -- Admin settings. 'password_hash' is set by the forgot-password flow and then

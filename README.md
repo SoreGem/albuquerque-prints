@@ -91,24 +91,42 @@ The site is then live at `https://albuquerque-prints.<your-subdomain>.workers.de
 (the first deploy can take a few minutes before its SSL certificate is ready).
 A custom domain can be added later under the Worker's **Settings → Domains & Routes**.
 
-## Emails (Resend)
+## Emails (Gmail or Resend)
 
-The site sends two kinds of email through [Resend](https://resend.com) (free: 3,000 emails/month):
+The site sends two kinds of email, through either:
 
-- **Order confirmation** to the customer, with the tracking ID and a link to `/track/<tracking ID>`.
-  Manual-payment orders are emailed when placed; Razorpay orders once payment is confirmed.
-  Each order is emailed at most once (the `order_emails` table records it).
+- **Gmail** (no domain needed, about 500 emails/day): set `SMTP_USER` to the Gmail address and
+  `SMTP_PASSWORD` to a Google app password. Sent over SMTP (`smtp.gmail.com:465`) by `src/lib/smtp.ts`,
+  which uses `node:tls` and runs on Cloudflare Workers without extra packages. Used when set.
+- **[Resend](https://resend.com)** (free: 3,000 emails/month, needs a verified domain): set
+  `RESEND_API_KEY` and `EMAIL_FROM`. To switch from Gmail later, remove the two `SMTP_` values.
+
+The emails:
+
+- **Order confirmation** to the customer: order/tracking ID, date, items with prices, subtotal,
+  shipping, discount, total, payment method and status, delivery address and a **Track your order**
+  button linking to `/track/<tracking ID>` (works on any device, no login).
+  Manual-payment orders are emailed when placed; Razorpay orders (including the COD advance) only
+  once the payment is verified (`/api/payments/razorpay/verify` or the webhook). Pending, failed and
+  cancelled payments get no confirmation.
+  Each order is emailed at most once: the `order_emails` table claims it before sending, so the
+  verify call, webhook retries and repeated requests cannot send it twice. A failed send is recorded
+  (`status = 'failed'`, with the error) and retried by the next trigger; Admin → Orders shows each
+  order's email status and has a **Send / Resend email** button.
 - **Admin password reset**: "Forgot password?" on `/admin/login` emails a one-time link
   (valid 30 minutes) to the official store email. The new password is stored hashed in the
   database and replaces `ADMIN_PASSWORD`; changing it signs out all admin sessions.
 
 Until these are set, emails are skipped (orders still work) and the reset button explains it is not set up.
 
-1. Create a Resend account, add and verify your domain, then create an API key.
+1. Gmail: turn on 2-Step Verification for the Gmail account and create an app password.
+   Or Resend: create an account, add and verify your domain, then create an API key.
 2. Set the values (in `.env.local` for development, as secrets in production):
 
 ```bash
-npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put SMTP_USER      # Gmail: the Gmail address
+npx wrangler secret put SMTP_PASSWORD  # Gmail: the 16-letter app password
+npx wrangler secret put RESEND_API_KEY # or Resend instead of the two above
 npx wrangler secret put EMAIL_FROM     # e.g. Albuquerque Prints <orders@yourdomain.com>
 npx wrangler secret put ADMIN_EMAIL    # official email for reset links (or fill STORE_DETAILS.email)
 npx wrangler secret put SITE_URL       # e.g. https://albuquerque-prints.<subdomain>.workers.dev
