@@ -28,6 +28,12 @@
 	},
 	"observability": {
 		"enabled": true
+	},
+	"vars": {
+		"ADMIN_EMAIL": "wallfyarts@gmail.com",
+		"EMAIL_FROM": "Wallfy Arts <onboarding@resend.dev>",
+		"SITE_URL": "https://albuquerque-prints.albuquerque-prints.workers.dev",
+		"SMTP_USER": "wallfyarts@gmail.com"
 	}
 	// Secrets (never commit them) are set with `npx wrangler secret put <NAME>`:
 	// ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_AUTH_TOKEN,
